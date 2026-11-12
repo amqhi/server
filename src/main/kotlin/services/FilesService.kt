@@ -81,7 +81,7 @@ class FilesService(private val pool: Pool, private val storageService: StorageSe
                                  storageService.getUploadPartUrl(key, uploadId, partNum, Duration.ofMinutes(15), size)
                              }
 
-                             Future.all<Future<PresignedPart>>(futures).map { compositeResult ->
+                             Future.all(futures).map { compositeResult ->
                                  val parts = compositeResult.list<PresignedPart>().sortedBy { it.partNumber }
                                  val jsonArray = JsonArray()
                                  parts.forEach { part ->

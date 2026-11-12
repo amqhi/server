@@ -236,7 +236,7 @@ class SyncEventsService(private val pool: Pool) {
                             Note.from(it)
                         }
                     }
-                Future.all<Void>(listOf(itemsFuture, notesFuture, filesFuture, foldersFuture, songsFuture, albumsFuture, linksFuture, themesFuture, artistsFuture, aliasesFuture)).map {
+                Future.all(listOf(itemsFuture, notesFuture, filesFuture, foldersFuture, songsFuture, albumsFuture, linksFuture, themesFuture, artistsFuture, aliasesFuture)).map {
                     val itemsMap = itemsFuture.result().associateBy { it.id }
                     val notesMap = notesFuture.result().associateBy { it.id }
                     val filesMap = filesFuture.result().associateBy { it.id }

@@ -249,7 +249,7 @@ class ItemsService(private val pool: Pool, private val storageService: StorageSe
                     .recover { Future.succeededFuture(null) }
             }
 
-        return Future.all<Future<List<Pair<UUID, ItemType>>>>(futures).map { composite ->
+        return Future.all(futures).map { composite ->
             (0 until composite.size()).mapNotNull { i ->
                 composite.resultAt<Pair<UUID, ItemType>?>(i)
             }

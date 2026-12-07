@@ -13,6 +13,7 @@ repositories {
 
 dependencies {
     testImplementation(kotlin("test"))
+    testImplementation("io.mockk:mockk:1.14.11")
 
     implementation("io.vertx:vertx-core:5.2.3")
     implementation("io.vertx:vertx-web:5.2.3")

@@ -17,36 +17,33 @@ class NotesService(private val pool: Pool) {
         itemAttributes: ItemAttributes,
         title: String?,
         subtitle: String?,
-        content: JsonArray,
+        content: JsonObject,
         style: JsonObject?,
-        extra: JsonObject?
     ): Future<Note> {
         return pool.preparedQuery(
             """
-               WITH inserted_item AS (
-               INSERT INTO items(user_id, type, created_at, updated_at, event_at, parent_id, name, comment, encrypted, app_scope) VALUES ($1, $2, NOW(), NOW(), $3, $4, $5, $6, $7, $8, $9)
-                 RETURNING id
-                 INSERT INTO "notes" (
-                    "id",
-                    "title",
-                    "subtitle",
-                    "content"
-                    "style"
-                    "extra"
-                 )
-                 SELECT 
-                 "id", 
-                 $11,
-                 $12,
-                 $13
-             FROM inserted_item
-             RETURNING *
+ WITH inserted_item AS (
+                INSERT INTO items(user_id, type, created_at, updated_at, event_at, parent_id, name, comment, encrypted, app_scope) 
+                VALUES ($1, $2, NOW(), NOW(), $3, $4, $5, $6, $7, $8)
+                RETURNING *
+            ),
+            inserted_note AS (
+                INSERT INTO "notes" ("id", "title", "subtitle", "content", "style")
+                SELECT "id", $9, $10, $11, $12
+                FROM inserted_item
+                RETURNING *
+            )
+         SELECT
+            i.*,
+            n.*
+        FROM inserted_item i
+        JOIN inserted_note n ON n.id = i.id;
         """.trimIndent()
         )
             .execute(
                 Tuple.of(
                     userId,
-                    ItemType.FILE.toString(),
+                    ItemType.NOTE.toString().lowercase(),
                     itemAttributes.eventAt,
                     itemAttributes.parentId,
                     itemAttributes.name,
@@ -57,7 +54,6 @@ class NotesService(private val pool: Pool) {
                     subtitle,
                     content,
                     style,
-                    extra
                 )
             ).map {
                 Note.from(it.first())
@@ -70,9 +66,8 @@ class NotesService(private val pool: Pool) {
         itemAttributes: ItemAttributes,
         title: String?,
         subtitle: String?,
-        content: JsonArray?,
+        content: JsonObject?,
         style: JsonObject?,
-        extra: JsonObject?
     ): Future<Void> {
         return updateItem(pool, id, null, userId, itemAttributes).compose {
             pool.preparedQuery("""
@@ -80,9 +75,8 @@ class NotesService(private val pool: Pool) {
             SET "title" = COALESCE($1, "title"), 
             "subtitle" = COALESCE($2, "subtitle"),
             "content" = COALESCE($3, "content"),
-            "style" = COALESCE($4, "style"),
-            "extra" = COALESCE($5, "extra"),
-            WHERE "id" = $6
+            "style" = COALESCE($4, "style")
+            WHERE "id" = $5
         """.trimIndent())
                 .execute(
                     Tuple.of(
@@ -90,7 +84,6 @@ class NotesService(private val pool: Pool) {
                         subtitle,
                         content,
                         style,
-                        extra,
                         id
                     )
                 ).mapEmpty()

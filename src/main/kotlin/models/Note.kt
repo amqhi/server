@@ -19,19 +19,50 @@ data class Note(
     override val encrypted: Boolean,
     val title: String?,
     val subtitle: String?,
-    val content: JsonArray?,
+    val content: JsonObject,
     val style: JsonObject?,
-    val extra: JsonObject?,
     override val eventAt: OffsetDateTime?,
     override val comment: String?,
     override val appScope: Int,
 ) : ItemCore, ItemAttributesCore {
     override fun toSummaryJson(): JsonObject {
-        TODO("Not yet implemented")
+        val contentSummary = content
+        // TODO: truncate note content for summary
+        return JsonObject()
+            .put("id", id.toString())
+            .put("type", type.toString().lowercase())
+            .put("name", name)
+            .put("created_at", createdAt.toString())
+            .put("updated_at", updatedAt.toString())
+            .put("deleted_at", deletedAt?.toString())
+            .put("event_at", eventAt?.toString())
+            .put("parent_id", parentId?.toString())
+            .put("encrypted", encrypted)
+            .put("comment", comment)
+            .put("app_scope", appScopeToJsonArray(appScope))
+            .put("title", title)
+            .put("subtitle", subtitle)
+            .put("content", contentSummary)
+            .put("style", style)
     }
 
     override fun toJson(): JsonObject {
-        TODO("Not yet implemented")
+        return JsonObject()
+            .put("id", id.toString())
+            .put("type", type.toString().lowercase())
+            .put("name", name)
+            .put("created_at", createdAt.toString())
+            .put("updated_at", updatedAt.toString())
+            .put("deleted_at", deletedAt?.toString())
+            .put("event_at", eventAt?.toString())
+            .put("parent_id", parentId?.toString())
+            .put("encrypted", encrypted)
+            .put("comment", comment)
+            .put("app_scope", appScopeToJsonArray(appScope))
+            .put("title", title)
+            .put("subtitle", subtitle)
+            .put("content", content)
+            .put("style", style)
     }
 
     companion object {
@@ -49,9 +80,8 @@ data class Note(
             appScope = row.getInteger("app_scope"),
             title = row.getStringOrNull("title"),
             subtitle = row.getStringOrNull("subtitle"),
-            content = row.getValue("content") as? JsonArray,
+            content = row.getJsonObject("content"),
             style = row.getValue("style") as? JsonObject,
-            extra = row.getValue("extra") as? JsonObject
         )
     }
 }

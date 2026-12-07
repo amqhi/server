@@ -11,11 +11,13 @@ import com.amqhi.routes.mountSyncRouter
 import com.amqhi.routes.mountUsersRouter
 import com.amqhi.services.*
 import io.vertx.core.AbstractVerticle
+import io.vertx.core.Future
 import io.vertx.core.Vertx
 import io.vertx.core.VertxOptions
 import io.vertx.core.http.HttpMethod
 import io.vertx.core.internal.logging.Logger
 import io.vertx.core.internal.logging.LoggerFactory
+import io.vertx.core.json.JsonObject
 import io.vertx.ext.web.Router
 import io.vertx.ext.web.handler.BodyHandler
 import io.vertx.ext.web.handler.CorsHandler
@@ -76,6 +78,49 @@ class App : AbstractVerticle() {
         router.route("/version").handler { context ->
             context.response().setStatusCode(200).putHeader("Content-Type", "text/plain").end(VERSION)
         }
+        router.route("/health").handler { context ->
+            Future.all(
+                storageService.isHealthy().recover { Future.succeededFuture(false) },
+                databaseProvider.isHealthy().recover { Future.succeededFuture(false) }
+            ).onComplete { result ->
+                val isStorageHealthy = result.result().resultAt<Boolean>(0)
+                val isDbHealthy = result.result().resultAt<Boolean>(1)
+
+                val status = when {
+                    isStorageHealthy && isDbHealthy -> "healthy"
+                    isStorageHealthy || isDbHealthy -> "degraded"
+                    else -> "unhealthy"
+                }
+
+                val services = JsonObject()
+                    .put(
+                        "database",
+                        JsonObject()
+                            .put("status", if (isDbHealthy) "healthy" else "unhealthy")
+                            .apply {
+                                if (!isDbHealthy) put("reason", "connection_failed")
+                            }
+                    )
+                    .put(
+                        "storage",
+                        JsonObject()
+                            .put("status", if (isStorageHealthy) "healthy" else "unhealthy")
+                            .apply {
+                                if (!isStorageHealthy) put("reason", "connection_failed")
+                            }
+                    )
+
+                context.response()
+                    .setStatusCode(if (status == "healthy") 200 else 503)
+                    .putHeader("Content-Type", "application/json")
+                    .end(
+                        JsonObject()
+                            .put("status", status)
+                            .put("services", services)
+                            .toString()
+                    )
+            }
+        }
         router.mountAuthRouter(
             authService
         )
@@ -107,7 +152,8 @@ class App : AbstractVerticle() {
             authService,
             NotesService(
                 databaseProvider.pool
-            )
+            ),
+            syncEventsService
         )
 
         router.mountSyncRouter(

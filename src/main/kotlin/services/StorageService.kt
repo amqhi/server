@@ -18,6 +18,7 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
 import software.amazon.awssdk.services.s3.model.DeleteObjectResponse
 import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.GetObjectResponse
+import software.amazon.awssdk.services.s3.model.HeadBucketRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import software.amazon.awssdk.services.s3.model.PutObjectResponse
@@ -209,6 +210,18 @@ class StorageService(
             return Future.fromCompletionStage(
                 client.completeMultipartUpload(completeRequest)
             ).mapEmpty()
+    }
+
+    fun isHealthy(): Future<Boolean> {
+        val request = HeadBucketRequest.builder()
+            .bucket(bucketName)
+            .build()
+
+        return Future.fromCompletionStage(client.headBucket(request))
+            .map { true }
+            .recover {
+                it.printStackTrace()
+                Future.succeededFuture(false) }
     }
 }
 

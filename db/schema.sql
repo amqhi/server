@@ -130,7 +130,6 @@ CREATE TABLE IF NOT EXISTS "folders" (
 CREATE TABLE IF NOT EXISTS "themes" (
                                         "id" UUID NOT NULL UNIQUE,
                                         "data" JSONB NOT NULL,
-                                        "scope" JSONB,
                                         PRIMARY KEY("id")
     );
 

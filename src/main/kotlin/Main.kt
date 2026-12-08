@@ -65,17 +65,6 @@ class App : AbstractVerticle() {
 
         val router = Router.router(vertx)
 
-        router.route().handler(
-            CorsHandler.create()
-            .addOrigin("http://localhost:5173")
-            .allowedMethod(HttpMethod.GET)
-            .allowedMethod(HttpMethod.POST)
-            .allowedMethod(HttpMethod.PUT)
-            .allowedMethod(HttpMethod.OPTIONS)
-            .allowedHeader("Authorization")
-            .allowedHeader("Content-Type")
-            .allowCredentials(true)
-        )
         router.route().handler(BodyHandler.create())
         router.route("/version").handler { context ->
             context.response().setStatusCode(200).putHeader("Content-Type", "text/plain").end(VERSION)

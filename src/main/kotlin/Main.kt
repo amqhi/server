@@ -9,6 +9,7 @@ import com.amqhi.routes.mountFilesRouter
 import com.amqhi.routes.mountFoldersRouter
 import com.amqhi.routes.mountItemsRouter
 import com.amqhi.routes.mountNotesRouter
+import com.amqhi.routes.mountSongsRouter
 import com.amqhi.routes.mountSyncRouter
 import com.amqhi.routes.mountUsersRouter
 import com.amqhi.services.*
@@ -158,7 +159,11 @@ class App : AbstractVerticle() {
             ),
             syncEventsService
         )
-
+        router.mountSongsRouter(
+            authService,
+            syncEventsService,
+            SongsService(databaseProvider.pool)
+        )
         router.mountSyncRouter(
             authService,
             SyncEventsService(databaseProvider.pool)

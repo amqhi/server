@@ -1,6 +1,5 @@
 package com.amqhi.services
 
-import com.amqhi.common.updateItem
 import com.amqhi.models.ItemAttributes
 import com.amqhi.models.ItemType
 import com.amqhi.models.Note
@@ -69,25 +68,41 @@ class NotesService(private val pool: Pool) {
         content: JsonObject?,
         style: JsonObject?,
     ): Future<Void> {
-        return updateItem(pool, id, null, userId, itemAttributes).compose {
-            pool.preparedQuery("""
-            UPDATE "notes" 
-            SET "title" = COALESCE($1, "title"), 
-            "subtitle" = COALESCE($2, "subtitle"),
-            "content" = COALESCE($3, "content"),
-            "style" = COALESCE($4, "style")
-            WHERE "id" = $5
-        """.trimIndent())
-                .execute(
-                    Tuple.of(
-                        title,
-                        subtitle,
-                        content,
-                        style,
-                        id
-                    )
-                ).mapEmpty()
-        }
+        return pool.preparedQuery(
+            """
+        WITH updated_item AS (
+            UPDATE "items"
+            SET "name" = COALESCE($1, "name"),
+                "updated_at" = NOW(),
+                "event_at" = COALESCE($2, "event_at"),
+                "parent_id" = COALESCE($3, "parent_id"),
+                "encrypted" = COALESCE($4, "encrypted")
+            WHERE "id" = $5 AND "user_id" = $6
+            RETURNING "id"
+        )
+        UPDATE "notes" n
+        SET "title" = COALESCE($7, n."title"),
+            "subtitle" = COALESCE($8, n."subtitle"),
+            "content" = COALESCE($9, n."content"),
+            "style" = COALESCE($10, n."style")
+        FROM updated_item u
+        WHERE n."id" = u."id"
+    """.trimIndent()
+        )
+            .execute(
+                Tuple.of(
+                    itemAttributes.name,
+                    itemAttributes.eventAt,
+                    itemAttributes.parentId,
+                    itemAttributes.encrypted,
+                    id,
+                    userId,
+                    title,
+                    subtitle,
+                    content,
+                    style
+                )
+            ).mapEmpty()
     }
 
 }

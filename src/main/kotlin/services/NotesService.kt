@@ -10,6 +10,43 @@ import io.vertx.sqlclient.Tuple
 import java.util.UUID
 
 class NotesService(private val pool: Pool) {
+
+    fun getNote(id: UUID, userId: UUID) : Future<Note> {
+        return pool.preparedQuery("""
+                       SELECT
+                            i.*,
+                            n.*
+                        FROM items i
+                        INNER JOIN notes n ON i.id = n.id
+                        WHERE
+                        i.id = $1 AND
+                        i.user_id = $2
+                          AND i.type = 'note';
+                        """.trimIndent())
+            .execute(Tuple.of(id, userId))
+            .map { rows ->
+                Note.from(rows.first())
+            }
+    }
+
+    fun getNotes(userId: UUID) : Future<List<Note>> {
+        return pool.preparedQuery("""
+                       SELECT
+                            i.*,
+                            n.*
+                        FROM items i
+                        INNER JOIN notes n ON i.id = n.id
+                        WHERE
+                        i.user_id = $1
+                          AND i.type = 'note';
+                        """.trimIndent())
+            .execute(Tuple.of(userId))
+            .map { rows ->
+                rows.map { Note.from(it) }
+            }
+    }
+
+
     fun createNote(
         userId: UUID,
         itemAttributes: ItemAttributes,

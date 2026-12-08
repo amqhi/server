@@ -14,6 +14,45 @@ import io.vertx.ext.web.Router
 import java.util.UUID
 
 fun Router.mountNotesRouter(authService: AuthService, notesService: NotesService, syncEventsService: SyncEventsService) {
+
+    // TODO: Pagination for GET /notes
+    get("/notes").handler { context ->
+        context.withAuth(authService) { user ->
+            notesService.getNotes(user.id)
+                .onSuccess { notes ->
+                    context.response().setStatusCode(200).end(
+                        JsonObject()
+                            .put("has_more", false)
+                            .put("notes", notes.map { note -> note.toJson() })
+                            .toString()
+                    )
+                }
+                .onFailure {
+                    // TODO: Implement onFailure block for GET /notes
+                    context.response().putHeader("content-type", "text/plain")
+                        .setStatusCode(HttpResponseStatus.INTERNAL_SERVER_ERROR.code()).end("OMG")
+                }
+        }
+    }
+
+    get("/notes/:id").handler { context ->
+        context.withAuth(authService) { user ->
+            val itemId = UUID.fromString(context.pathParam("id"))
+            notesService.getNote(
+                id = itemId,
+                userId = user.id
+            )
+                .onSuccess { note ->
+                    context.response().setStatusCode(200).putHeader("Content-Type", "application/json").end(note.toJson().toString())
+                }
+                .onFailure {
+                    // TODO: Implement onFailure block for GET /notes/:id
+                    context.response().putHeader("content-type", "text/plain")
+                        .setStatusCode(HttpResponseStatus.INTERNAL_SERVER_ERROR.code()).end("OMG")
+                }
+        }
+    }
+
     post("/notes").handler { context ->
         context.withAuth(authService) { user ->
             val json = context.body().asJsonObject()

@@ -3,6 +3,7 @@ package com.amqhi
 import com.amqhi.common.LogConfig
 import com.amqhi.common.DatabaseProvider
 import com.amqhi.routes.mountAlbumsRouter
+import com.amqhi.routes.mountArtistsRouter
 import com.amqhi.routes.mountAuthRouter
 import com.amqhi.routes.mountFilesRouter
 import com.amqhi.routes.mountFoldersRouter
@@ -52,6 +53,7 @@ class App : AbstractVerticle() {
         )
 
         val albumsService = AlbumsService(databaseProvider.pool)
+        val artistsService = ArtistsService(databaseProvider.pool)
         val authService = AuthService(vertx, databaseProvider.pool, webClientService, passwordWorkerPool)
         val syncEventsService = SyncEventsService(databaseProvider.pool)
 
@@ -116,6 +118,11 @@ class App : AbstractVerticle() {
             authService,
             syncEventsService,
             albumsService
+        )
+        router.mountArtistsRouter(
+            authService,
+            syncEventsService,
+            artistsService
         )
         router.mountAuthRouter(
             authService

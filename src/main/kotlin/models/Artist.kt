@@ -22,11 +22,23 @@ data class Artist(
     val metadata: JsonObject
 ) : ItemCore, ItemAttributesCore {
     override fun toSummaryJson(): JsonObject {
-        TODO("Not yet implemented")
+        return toJson()
     }
 
     override fun toJson(): JsonObject {
-        TODO("Not yet implemented")
+        return JsonObject()
+            .put("id", id.toString())
+            .put("type", type.toString().lowercase())
+            .put("name", name)
+            .put("created_at", createdAt.toString())
+            .put("updated_at", updatedAt.toString())
+            .put("deleted_at", deletedAt?.toString())
+            .put("event_at", eventAt?.toString())
+            .put("parent_id", parentId?.toString())
+            .put("encrypted", encrypted)
+            .put("comment", comment)
+            .put("app_scope", appScopeToJsonArray(appScope))
+            .put("metadata", metadata)
     }
 
     companion object {

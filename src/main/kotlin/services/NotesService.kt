@@ -4,7 +4,6 @@ import com.amqhi.models.ItemAttributes
 import com.amqhi.models.ItemType
 import com.amqhi.models.Note
 import io.vertx.core.Future
-import io.vertx.core.json.JsonArray
 import io.vertx.core.json.JsonObject
 import io.vertx.sqlclient.Pool
 import io.vertx.sqlclient.Tuple

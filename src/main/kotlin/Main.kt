@@ -11,6 +11,7 @@ import com.amqhi.routes.mountItemsRouter
 import com.amqhi.routes.mountNotesRouter
 import com.amqhi.routes.mountSongsRouter
 import com.amqhi.routes.mountSyncRouter
+import com.amqhi.routes.mountThemesRouter
 import com.amqhi.routes.mountUsersRouter
 import com.amqhi.services.*
 import io.vertx.core.AbstractVerticle
@@ -166,7 +167,11 @@ class App : AbstractVerticle() {
             authService,
             SyncEventsService(databaseProvider.pool)
         )
-
+        router.mountThemesRouter(
+            authService,
+            syncEventsService,
+            ThemesService(databaseProvider.pool)
+        )
         router.mountUsersRouter(
             authService,
             UsersService(

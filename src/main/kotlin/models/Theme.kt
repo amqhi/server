@@ -1,0 +1,60 @@
+package com.amqhi.models
+
+import com.amqhi.utils.getStringOrNull
+import io.vertx.core.json.JsonObject
+import io.vertx.sqlclient.Row
+import java.time.OffsetDateTime
+import java.util.UUID
+
+data class Theme(
+    override val id: UUID,
+    override val userId: UUID,
+    override val type: ItemType = ItemType.THEME,
+    override val name: String?,
+    override val createdAt: OffsetDateTime,
+    override val updatedAt: OffsetDateTime,
+    override val deletedAt: OffsetDateTime?,
+    override val eventAt: OffsetDateTime?,
+    override val parentId: UUID?,
+    override val encrypted: Boolean,
+    override val comment: String?,
+    override val appScope: Int,
+    val data: JsonObject
+) : ItemCore, ItemAttributesCore {
+    override fun toSummaryJson(): JsonObject {
+        return toJson()
+    }
+
+    override fun toJson(): JsonObject {
+        return JsonObject()
+            .put("id", id.toString())
+            .put("type", type.toString().lowercase())
+            .put("name", name)
+            .put("created_at", createdAt.toString())
+            .put("updated_at", updatedAt.toString())
+            .put("deleted_at", deletedAt?.toString())
+            .put("event_at", eventAt?.toString())
+            .put("parent_id", parentId?.toString())
+            .put("encrypted", encrypted)
+            .put("comment", comment)
+            .put("app_scope", appScopeToJsonArray(appScope))
+            .put("data", data)
+    }
+
+    companion object {
+        fun from(row: Row): Theme = Theme(
+            id = row.getUUID("id"),
+            userId = row.getUUID("user_id"),
+            name = row.getStringOrNull("name"),
+            createdAt = row.getOffsetDateTime("created_at"),
+            updatedAt = row.getOffsetDateTime("updated_at"),
+            deletedAt = row.getValue("deleted_at") as OffsetDateTime?,
+            eventAt = row.getValue("event_at") as OffsetDateTime?,
+            parentId = row.getUUID("parent_id"),
+            encrypted = row.getBoolean("encrypted") ?: false,
+            comment = row.getValue("comment") as? String,
+            appScope = row.getInteger("app_scope"),
+            data = row.getJsonObject("data")
+        )
+    }
+}

@@ -171,7 +171,6 @@ class NoteSyncTest {
                             assert(synchronizedNote.title != null)
                             assert(synchronizedNote.subtitle != null)
                             assert(synchronizedNote.style != null)
-                            println(synchronizedNote.content.getJsonArray("blocks").size())
                             assert(synchronizedNote.content.getJsonArray("blocks").size() > 1)
                         }
                     }

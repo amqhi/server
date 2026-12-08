@@ -53,7 +53,7 @@ class AlbumSyncTest {
             encrypted = false,
             comment = null,
             appScope = appScopeFromJsonArray(
-                JsonArray().add("cloud").add("albums").add("music").add("web")
+                JsonArray().add("cloud").add("notes").add("music").add("web")
             )
         )
 
@@ -162,7 +162,7 @@ class AlbumSyncTest {
             encrypted = false,
             comment = null,
             appScope = appScopeFromJsonArray(
-                JsonArray().add("cloud").add("albums").add("music")
+                JsonArray().add("cloud").add("notes").add("music")
             )
         )
 

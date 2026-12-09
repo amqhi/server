@@ -20,8 +20,10 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest
 import software.amazon.awssdk.services.s3.model.GetObjectResponse
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
+import software.amazon.awssdk.services.s3.model.ObjectNotInActiveTierErrorException
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
 import software.amazon.awssdk.services.s3.model.PutObjectResponse
+import software.amazon.awssdk.services.s3.model.S3Exception
 import software.amazon.awssdk.services.s3.model.UploadPartRequest
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest
@@ -222,6 +224,27 @@ class StorageService(
             .recover {
                 it.printStackTrace()
                 Future.succeededFuture(false) }
+    }
+
+    fun deleteIfExists(
+        path: String
+    ): Future<Long?> {
+        return getObjectMetadata(path)
+            .map { it.size!! }
+            .recover { error ->
+                if (error is S3Exception && error.statusCode() == 404) {
+                    Future.succeededFuture(null)
+                } else {
+                    Future.failedFuture(error)
+                }
+            }
+            .compose { size ->
+                if (size == null) {
+                    Future.succeededFuture(null)
+                } else {
+                    delete(path).map(size)
+                }
+            }
     }
 }
 

@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS "items" (
     "comment" TEXT,
     "encrypted" BOOLEAN DEFAULT false,
     "app_scope" INTEGER NOT NULL DEFAULT 63,
+    "permanently_deleted_at" TIMESTAMPTZ
     PRIMARY KEY("id")
     );
 

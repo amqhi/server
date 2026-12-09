@@ -294,7 +294,7 @@ fun Router.mountItemsRouter(
     delete("/items/:id/permanent").handler { context ->
         context.withAuth(authService) { user ->
             val itemId = UUID.fromString(context.pathParam("id"))
-            itemsService.deleteItem(
+            itemsService.markItemAsPermanentlyDeleted(
                 id = itemId,
                 userId = user.id
             ).onSuccess { itemType ->
@@ -320,11 +320,10 @@ fun Router.mountItemsRouter(
         context.withAuth(authService) { user ->
             val body = context.body().asJsonObject()
             val ids = body.getJsonArray("ids").map { UUID.fromString(it.toString()) }
-            itemsService.deleteItems(
+            itemsService.markItemsAsPermanentlyDeleted(
                 ids = ids,
                 userId = user.id
             ).onSuccess { result ->
-                println(result.size)
                 syncEventsService.saveEvent(
                     itemChanges = result,
                     eventType = SyncEventType.DELETE,

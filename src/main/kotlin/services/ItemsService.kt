@@ -52,7 +52,7 @@ class ItemsService(private val pool: Pool, private val storageService: StorageSe
         }
     }
 
-    fun downloadThumbnail(userId: String, itemId: String) : Future<String> {
+    fun downloadThumbnail(userId: String, itemId: String): Future<String> {
         return storageService.getObjectMetadata("$userId/$itemId/thumbnail")
             .onFailure {
                 storageService.getObjectMetadata("$userId/$itemId/original").compose { metadata ->
@@ -208,57 +208,141 @@ class ItemsService(private val pool: Pool, private val storageService: StorageSe
             }
     }
 
-    fun deleteItem(id: UUID, userId: UUID): Future<ItemType> {
-        return storageService.getObjectMetadata("$userId/$id/thumbnail")
-            .compose { storageService.delete("$userId/$id/thumbnail") }
-            .recover {
-                Future.succeededFuture()
-            }
-            .compose{ storageService.getObjectMetadata("$userId/$id/original") }
-            .compose { metadata ->
-            storageService.delete("$userId/$id/original").compose {
-                pool.preparedQuery("""
-                            UPDATE "users"
-                            SET "used_storage" = "used_storage" - $1
-                            WHERE "id" = $2;
-                    """.trimIndent())
-                    .execute(Tuple.of(metadata.size!!, userId))
-            } }
-            .recover {
-                Future.succeededFuture()
-            }
-            .compose{
-                pool.preparedQuery("DELETE FROM items WHERE id = $1 AND user_id = $2 AND deleted_at IS NOT NULL RETURNING type")
-                    .execute(Tuple.of(id, userId))
-            }
+    private fun markItemAsPermanentlyDeletedQuery(): PreparedQuery<RowSet<Row>> {
+        return pool.preparedQuery(
+            """
+            UPDATE "items" SET permanently_deleted_at = NOW()
+            WHERE id = $1 AND user_id = $2 AND deleted_at IS NOT NULL RETURNING "id", "type"
+        """.trimIndent()
+        )
+    }
+
+    fun markItemAsPermanentlyDeleted(id: UUID, userId: UUID): Future<ItemType> {
+        return markItemAsPermanentlyDeletedQuery().execute(Tuple.of(id, userId))
             .map {
                 ItemType.valueOf(it.first().getString("type").uppercase())
             }
     }
 
-    fun deleteItems(ids: List<UUID>, userId: UUID): Future<List<Pair<UUID, ItemType>>> {
-        val futures = ids.map { itemId ->
-                deleteItem(itemId, userId)
-                    .map { type -> Pair(itemId, type) }
-                    .recover { Future.succeededFuture(null) }
+    /** Delete obsolete items sequentially with a limited batch size. */
+    fun deleteObsoleteItems(batchSize: Int = 50): Future<Void> {
+        return pool.preparedQuery(
+            """
+            SELECT "id", "type", "user_id" FROM "items" 
+            WHERE "deleted_at" IS NOT NULL
+              AND "permanently_deleted_at" IS NOT NULL
+              AND "deleted_at" < NOW() - INTERVAL '30 days'
+              AND "permanently_deleted_at" < NOW() - INTERVAL '30 days'
+              ORDER BY "permanently_deleted_at" ASC
+              LIMIT $1;
+        """.trimIndent()
+        )
+            .execute(Tuple.of(batchSize))
+            .compose { rows ->
+                if (!rows.iterator().hasNext()) {
+                    return@compose Future.succeededFuture()
+                }
+
+                rows.fold(Future.succeededFuture<Void>()) { future, row ->
+                    future.compose {
+                        val itemId = row.getUUID("id")
+                        val userId = row.getUUID("user_id")
+                        val type = ItemType.valueOf(
+                            row.getString("type").uppercase()
+                        )
+
+                        deleteObsoleteItem(itemId, userId, type)
+                    }
+                }
+            }
+    }
+
+    /** Delete the associated storage objects for file items; delete only the database record for other item types. */
+    fun deleteObsoleteItem(id: UUID, userId: UUID, type: ItemType): Future<Void> {
+        return when (type) {
+            ItemType.FILE -> {
+                storageService.deleteIfExists("$userId/$id/thumbnail")
+                    .compose {
+                        storageService.deleteIfExists("$userId/$id/original")
+                    }
+                    .compose { fileSize ->
+                        if (fileSize == null) {
+                            Future.succeededFuture()
+                        } else {
+                            storageService.delete("$userId/$id/original").compose {
+                                pool.preparedQuery(
+                                    """
+                            UPDATE "users"
+                            SET "used_storage" = "used_storage" - $1
+                            WHERE "id" = $2;
+                    """.trimIndent()
+                                )
+                                    .execute(Tuple.of(fileSize, userId))
+                            }
+                        }
+                    }
+                    .compose {
+                        deleteItemRecord(id, userId)
+                    }
             }
 
-        return Future.all(futures).map { composite ->
-            (0 until composite.size()).mapNotNull { i ->
-                composite.resultAt<Pair<UUID, ItemType>?>(i)
+            else -> {
+                deleteItemRecord(id, userId)
             }
         }
     }
 
-    private fun moveItemQuery() : PreparedQuery<RowSet<Row>> {
-        return pool.preparedQuery("""
+    fun deleteItemRecord(id: UUID, userId: UUID): Future<Void> {
+        return pool.preparedQuery(
+            """
+            DELETE FROM items 
+            WHERE id = $1 
+            AND user_id = $2 
+            AND "deleted_at" IS NOT NULL
+            AND "permanently_deleted_at" IS NOT NULL
+            AND "deleted_at" < NOW() - INTERVAL '30 days'
+            AND "permanently_deleted_at" < NOW() - INTERVAL '30 days'
+            """.trimIndent()
+        )
+            .execute(Tuple.of(id, userId))
+            .mapEmpty()
+    }
+
+    fun markItemsAsPermanentlyDeleted(ids: List<UUID>, userId: UUID): Future<List<Pair<UUID, ItemType>>> {
+        return markItemAsPermanentlyDeletedQuery()
+            .executeBatch(ids.map { id ->
+                Tuple.of(id, userId)
+            }).map { initialRowSet ->
+                val result = mutableListOf<Pair<UUID, ItemType>>()
+                var currentRowSet: RowSet<Row>? = initialRowSet
+
+                while (currentRowSet != null) {
+                    for (row in currentRowSet) {
+                        result.add(
+                            Pair(
+                                row.getUUID("id"),
+                                ItemType.valueOf(row.getString("type").uppercase())
+                            )
+                        )
+                    }
+                    currentRowSet = currentRowSet.next()
+                }
+                result
+            }
+    }
+
+    private fun moveItemQuery(): PreparedQuery<RowSet<Row>> {
+        return pool.preparedQuery(
+            """
             UPDATE "items" SET "parent_id" = $1 WHERE "id" = $2 AND "user_id" = $3
             RETURNING "type", "id"
-        """.trimIndent())
+        """.trimIndent()
+        )
     }
+
     fun moveItem(id: UUID, userId: UUID, parentId: UUID?): Future<ItemType> {
         return moveItemQuery()
-            .execute(Tuple.of(parentId, id, userId)).map{
+            .execute(Tuple.of(parentId, id, userId)).map {
                 ItemType.valueOf(it.first().getString("type").uppercase())
             }
     }

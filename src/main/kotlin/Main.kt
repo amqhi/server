@@ -65,6 +65,12 @@ class App : AbstractVerticle() {
             workerExecutor = ffmpegWorkerPool
         )
 
+        val itemsService = ItemsService(
+            databaseProvider.pool,
+            storageService,
+            fileProcessingService
+        )
+
         val router = Router.router(vertx)
 
         router.route().handler(BodyHandler.create())
@@ -130,11 +136,7 @@ class App : AbstractVerticle() {
         router.mountItemsRouter(
             authService,
             syncEventsService,
-            ItemsService(
-                databaseProvider.pool,
-                storageService,
-                fileProcessingService
-            )
+            itemsService
         )
         router.mountFilesRouter(
                 authService,
@@ -181,12 +183,14 @@ class App : AbstractVerticle() {
         )
 
         cleanupObsoleteResources(
-            authService = authService
+            authService = authService,
+            itemsService = itemsService
         )
         // 86_400_000 ms = 1 day
         vertx.setPeriodic(86_400_000, {
             cleanupObsoleteResources(
-                authService = authService
+                authService = authService,
+                itemsService = itemsService
             )
         })
 

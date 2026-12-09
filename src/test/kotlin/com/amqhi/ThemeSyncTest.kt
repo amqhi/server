@@ -175,7 +175,7 @@ class ThemeSyncTest {
                     "background_color": ${Color.argb(255, 255, 255, 255).value},
                     "surface_color": ${Color.argb(255, 245, 245, 245).value},
                     "text_color": ${Color.argb(255, 15, 15, 15).value},
-                    "primary_color": ${Color.argb(255, 79, 134, 247).value},
+                    "primary_color": ${Color.argb(255, 79, 134, 247).value}
                 }
             """.trimIndent()
         )
@@ -216,7 +216,7 @@ class ThemeSyncTest {
                     "background_color": ${Color.argb(255, 255, 255, 255).value},
                     "surface_color": ${Color.argb(255, 245, 245, 245).value},
                     "text_color": ${Color.argb(255, 55, 55, 55).value},
-                    "primary_color": ${Color.argb(255, 79, 134, 247).value},
+                    "primary_color": ${Color.argb(255, 79, 134, 247).value}
                 }
             """.trimIndent()
         )

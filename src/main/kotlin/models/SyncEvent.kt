@@ -11,20 +11,16 @@ enum class SyncEventType {
 
 data class SyncEvent(
     val itemId: UUID,
+    val deviceId: UUID,
     val itemType: ItemType,
     val type: SyncEventType,
     val occurredAt: OffsetDateTime
 ) {
-    fun toJson(): JsonObject {
-        return JsonObject()
-            .put("item_id", itemId.toString())
-            .put("type", type.toString().lowercase())
-            .put("occurred_at", occurredAt.toString())
-    }
 
     companion object {
         fun from(row: Row): SyncEvent = SyncEvent(
             itemId = row.getUUID("item_id"),
+            deviceId = row.getUUID("device_id"),
             itemType = ItemType.valueOf(row.getString("item_type").uppercase()),
             type = SyncEventType.valueOf(row.getString("type").uppercase()),
             occurredAt = row.getOffsetDateTime("occurred_at")

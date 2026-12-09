@@ -58,12 +58,19 @@ class SongsService(private val pool: Pool) {
                 SELECT "id", $9
                 FROM inserted_item
                 RETURNING *
+            ),
+            updated_user AS (
+                 UPDATE users
+                 SET used_storage = used_storage + $10
+                 WHERE id = $1
+                 RETURNING id
             )
             SELECT
                 i.*,
                 s.*
             FROM inserted_item i
-            JOIN inserted_song s ON s.id = i.id;
+            JOIN inserted_song s ON s.id = i.id
+            JOIN updated_user u ON u.id = i.user_id;
         """.trimIndent())
             .execute(
                 Tuple.of(
@@ -76,6 +83,7 @@ class SongsService(private val pool: Pool) {
                     itemAttributes.encrypted,
                     itemAttributes.appScope,
                     metadata,
+                    metadata.encode().toByteArray(Charsets.UTF_8).size.toLong()
                 )
             ).map {
                 Song.from(it.first())
@@ -83,34 +91,62 @@ class SongsService(private val pool: Pool) {
     }
 
     fun updateSong(id: UUID, userId: UUID, itemAttributes: ItemAttributes, metadata: JsonObject): Future<Void> {
-        return pool.preparedQuery(
-            """
-        WITH updated_item AS (
-            UPDATE "items"
-            SET "name" = COALESCE($1, "name"),
-                "updated_at" = NOW(),
-                "event_at" = COALESCE($2, "event_at"),
-                "parent_id" = COALESCE($3, "parent_id"),
-                "encrypted" = COALESCE($4, "encrypted")
-            WHERE "id" = $5 AND "user_id" = $6
-            RETURNING "id"
-        )
-        UPDATE "songs" s
-        SET "metadata" = $7
-        FROM updated_item u
-        WHERE s."id" = u."id"
-    """.trimIndent()
-        )
-            .execute(
-                Tuple.of(
-                    itemAttributes.name,
-                    itemAttributes.eventAt,
-                    itemAttributes.parentId,
-                    itemAttributes.encrypted,
-                    id,
-                    userId,
-                    metadata
-                )
-            ).mapEmpty()
+        // Retrieve the existing song's metadata to calculate the size difference
+        // then update the song and the user's storage usage
+        return pool.preparedQuery("""
+            SELECT metadata
+            FROM songs s
+            JOIN items i ON i.id = s.id
+            WHERE s.id = $1 AND i.user_id = $2
+            FOR UPDATE OF s
+        """.trimIndent())
+            .execute(Tuple.of(id, userId))
+            .compose { rows ->
+                if (!rows.iterator().hasNext()) {
+                    return@compose Future.failedFuture("Song not found")
+                }
+
+                val oldMetadata = rows.iterator().next().getJsonObject("metadata")
+                val oldSize = oldMetadata.encode()
+                    .toByteArray(Charsets.UTF_8).size.toLong()
+
+                pool.preparedQuery(
+                        """
+                    WITH updated_item AS (
+                        UPDATE "items"
+                        SET "name" = COALESCE($1, "name"),
+                            "updated_at" = NOW(),
+                            "event_at" = COALESCE($2, "event_at"),
+                            "parent_id" = COALESCE($3, "parent_id"),
+                            "encrypted" = COALESCE($4, "encrypted")
+                        WHERE "id" = $5 AND "user_id" = $6
+                        RETURNING "id"
+                    ),
+                    updated_song AS (
+                        UPDATE "songs" s
+                        SET "metadata" = $7
+                        FROM updated_item u
+                        WHERE s."id" = u."id"
+                        RETURNING s.id
+                    )
+                   UPDATE users
+                    SET used_storage = used_storage + $8
+                    WHERE id = $6
+                    AND EXISTS (SELECT 1 FROM updated_song)
+                """.trimIndent()
+                        )
+                        .execute(
+                            Tuple.of(
+                                itemAttributes.name,
+                                itemAttributes.eventAt,
+                                itemAttributes.parentId,
+                                itemAttributes.encrypted,
+                                id,
+                                userId,
+                                metadata,
+                                metadata.encode().toByteArray(Charsets.UTF_8).size.toLong() - oldSize
+                            )
+                        )
+        }.mapEmpty()
     }
 }

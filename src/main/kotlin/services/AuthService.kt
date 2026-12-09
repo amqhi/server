@@ -69,11 +69,13 @@ class AuthService(
         return jwtAuth.authenticate(TokenCredentials(accessToken)).compose { jwtUser ->
             // TODO: Check refresh token expiration in Redis
             val refreshTokenId: String = jwtUser.get("jti")
-            pool.preparedQuery("""
+            pool.preparedQuery(
+                """
                 SELECT 1 FROM tokens WHERE id = $1 
                 AND revoked_at IS NULL
                 AND expires_at > NOW()
-            """.trimIndent())
+            """.trimIndent()
+            )
                 .execute(Tuple.of(refreshTokenId))
                 .map {
                     if (!it.any()) {
@@ -103,15 +105,22 @@ class AuthService(
                 .setAuthorizationPath("/o/oauth2/auth"),
         )
             .onSuccess {
-            println("Successfully initialized Google OAuth API")
-            oauth2 = it
-        }.onFailure {
-            println("Failed to initialize Google OAuth API")
-            println( it.message )
-        }
+                println("Successfully initialized Google OAuth API")
+                oauth2 = it
+            }.onFailure {
+                println("Failed to initialize Google OAuth API")
+                println(it.message)
+            }
     }
 
-    fun login(email: String, password: String, deviceName: String?, ipAddress: String?, osType: String?, appType: String): Future<TokenPair> {
+    fun login(
+        email: String,
+        password: String,
+        deviceName: String?,
+        ipAddress: String?,
+        osType: String?,
+        appType: String
+    ): Future<TokenPair> {
         return pool.preparedQuery(
             """
             SELECT password, id, name FROM "users" WHERE email = $1 AND "login_type" = $2
@@ -137,7 +146,7 @@ class AuthService(
                         generatedUserDevice(
                             userId = userId,
                             name = deviceName,
-                            osType = osType?.let{OsType.valueOf(it.uppercase()) },
+                            osType = osType?.let { OsType.valueOf(it.uppercase()) },
                             appType = AppType.valueOf(appType),
                         )
                     }
@@ -165,17 +174,20 @@ class AuthService(
             //val refreshTokenId = UUID.fromString(it.get("jti"))
             val userId = UUID.fromString(it.get("sub"))
             val deviceId = UUID.fromString(it.get("device_id"))
-          //  val deviceBitMask = it.get("device_bit_mask")
-            pool.preparedQuery("""
+            //  val deviceBitMask = it.get("device_bit_mask")
+            pool.preparedQuery(
+                """
                 DELETE FROM "user_devices" WHERE id = $1 AND user_id = $2
-            """.trimIndent())
+            """.trimIndent()
+            )
                 .execute(Tuple.of(deviceId, userId))
                 .mapEmpty()
         }
     }
 
-    fun generatedUserDevice(userId: UUID, name: String?, osType: OsType?, appType: AppType) : Future<UserDevice> {
-        return pool.preparedQuery("""
+    fun generatedUserDevice(userId: UUID, name: String?, osType: OsType?, appType: AppType): Future<UserDevice> {
+        return pool.preparedQuery(
+            """
                     WITH next_bit AS (
                     SELECT 
                         COALESCE(MAX(bit_mask) * 2, 1) AS new_mask
@@ -201,7 +213,8 @@ class AuthService(
                         NOW()
                     FROM next_bit nb
                     RETURNING *;
-        """.trimIndent())
+        """.trimIndent()
+        )
             .execute(
                 Tuple.of(userId, name, osType?.toString()?.lowercase(), appType.toString().lowercase())
             )
@@ -218,6 +231,22 @@ class AuthService(
                     lastActiveAt = row.getOffsetDateTime("last_active_at"),
                 )
             }
+    }
+
+    fun updateUserDeviceLastActiveAt(deviceId: UUID, userId: UUID): Future<Void> {
+        return pool.preparedQuery(
+            """
+            UPDATE "user_devices" SET "last_active_at" = NOW()
+            WHERE "user_id" = $1 AND "id" = $2
+        """.trimIndent()
+        )
+            .execute(
+                Tuple.of(
+                    userId,
+                    deviceId
+                )
+            )
+            .mapEmpty()
     }
 
     fun generatedRefreshToken(userId: UUID, ipAddress: String?, deviceId: UUID): Future<AuthToken> {
@@ -237,7 +266,7 @@ class AuthService(
         RETURNING "id"
     """.trimIndent()
         return pool.preparedQuery(query)
-            .execute(Tuple.of(userId, hashedToken, expiresAt,deviceId, ipAddress))
+            .execute(Tuple.of(userId, hashedToken, expiresAt, deviceId, ipAddress))
             .map {
                 AuthToken(
                     id = it.first().getUUID("id"),
@@ -250,7 +279,14 @@ class AuthService(
             }
     }
 
-    fun generatedAccessToken(userId: UUID, email: String, name: String, refreshTokenId: String, deviceId: UUID, deviceBitMask: Int): AccessToken {
+    fun generatedAccessToken(
+        userId: UUID,
+        email: String,
+        name: String,
+        refreshTokenId: String,
+        deviceId: UUID,
+        deviceBitMask: Int
+    ): AccessToken {
         val claims = JsonObject()
             .put("sub", userId.toString())
             .put("email", email)
@@ -271,7 +307,13 @@ class AuthService(
         )
     }
 
-    private fun refreshedTokenPair(userId: UUID, refreshTokenId: String, deviceId: UUID, deviceBitMask: Int, refreshToken: AuthToken) : Future<TokenPair> {
+    private fun refreshedTokenPair(
+        userId: UUID,
+        refreshTokenId: String,
+        deviceId: UUID,
+        deviceBitMask: Int,
+        refreshToken: AuthToken
+    ): Future<TokenPair> {
         return pool.preparedQuery(
             """
             SELECT id, email, name FROM "users" WHERE id = $1
@@ -328,7 +370,7 @@ class AuthService(
             val refreshTokenExpiresAt = rows.first().getOffsetDateTime("expires_at")
             val userId = rows.first().getUUID("user_id")
 
-            if(refreshTokenExpiresAt.isBefore(OffsetDateTime.now().plusHours(6))) {
+            if (refreshTokenExpiresAt.isBefore(OffsetDateTime.now().plusHours(6))) {
                 pool.preparedQuery(
                     """
             UPDATE "tokens" 
@@ -350,16 +392,21 @@ class AuthService(
                             ipAddress = ipAddress
                         )
                     }.compose { refreshToken ->
-                        refreshedTokenPair(
-                            userId = userId,
-                            refreshTokenId = refreshToken.id.toString(),
+                        updateUserDeviceLastActiveAt(
                             deviceId = deviceId,
-                            deviceBitMask = deviceBitMask,
-                            refreshToken = refreshToken
+                            userId = userId
                         )
+                            .compose {
+                                refreshedTokenPair(
+                                    userId = userId,
+                                    refreshTokenId = refreshToken.id.toString(),
+                                    deviceId = deviceId,
+                                    deviceBitMask = deviceBitMask,
+                                    refreshToken = refreshToken
+                                )
+                            }
                     }
-            }
-            else {
+            } else {
                 refreshedTokenPair(
                     userId = userId,
                     refreshTokenId = refreshTokenId.toString(),
@@ -397,7 +444,13 @@ class AuthService(
     }
 
 
-    fun exchangeGoogleToken(idToken: String, deviceName: String?, ipAddress: String?, osType: String?, appType: String): Future<TokenPair> {
+    fun exchangeGoogleToken(
+        idToken: String,
+        deviceName: String?,
+        ipAddress: String?,
+        osType: String?,
+        appType: String
+    ): Future<TokenPair> {
         return workerExecutor.executeBlocking {
             googleVerifier.verify(idToken)
         }
@@ -423,8 +476,7 @@ class AuthService(
                             deviceId = device.id,
                             ipAddress = ipAddress
                         )
-                            .map {
-                                    authToken ->
+                            .map { authToken ->
                                 TokenPair(
                                     accessToken = generatedAccessToken(
                                         userId = user.id,
@@ -443,7 +495,13 @@ class AuthService(
     }
 
     // TODO: Replace with Vert.x Google Auth provider
-    fun googleCallback(code: String, ipAddress: String?, deviceName: String?, osType: String?, appType: String): Future<TokenPair> {
+    fun googleCallback(
+        code: String,
+        ipAddress: String?,
+        deviceName: String?,
+        osType: String?,
+        appType: String
+    ): Future<TokenPair> {
 
         val rawFormData =
             """code=${code}&client_id=${googleClientIdWeb}&client_secret=${googleClientSecretWeb}&redirect_uri=http://localhost:8000/auth/google/callback&grant_type=authorization_code"""
@@ -500,23 +558,27 @@ class AuthService(
         }
     }
 
-    fun deleteObsoleteTokens() : Future<Void> {
-        return pool.preparedQuery("""
+    fun deleteObsoleteTokens(): Future<Void> {
+        return pool.preparedQuery(
+            """
             DELETE FROM "tokens"
             WHERE ("revoked_at" IS NOT NULL AND "revoked_at" < NOW() - INTERVAL '7 days')
                OR ("revoked_at" IS NULL AND "expires_at" < NOW())
-        """.trimIndent())
+        """.trimIndent()
+        )
             .execute()
             .mapEmpty()
     }
 
-    fun deleteObsoleteUserDevices() : Future<Void> {
-        return pool.preparedQuery("""
+    fun deleteObsoleteUserDevices(): Future<Void> {
+        return pool.preparedQuery(
+            """
                 DELETE FROM "user_devices" AS d
                 WHERE NOT EXISTS (
                     SELECT 1 FROM "tokens" AS t WHERE t.device_id = d.id
                 )
-        """.trimIndent())
+        """.trimIndent()
+        )
             .execute()
             .mapEmpty()
     }

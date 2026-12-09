@@ -12,6 +12,7 @@ import com.amqhi.models.Song
 import com.amqhi.models.SyncEvent
 import com.amqhi.models.SyncEventResponse
 import com.amqhi.models.SyncEventType
+import com.amqhi.models.Theme
 import io.vertx.core.Future
 import io.vertx.core.json.JsonObject
 import io.vertx.sqlclient.Pool
@@ -227,7 +228,7 @@ class SyncEventsService(private val pool: Pool) {
                     ))
                     .map { rows ->
                         rows.map {
-                            Note.from(it)
+                            Theme.from(it)
                         }
                     }
                 Future.all(listOf(itemsFuture, notesFuture, filesFuture, foldersFuture, songsFuture, albumsFuture, linksFuture, themesFuture, artistsFuture, aliasesFuture)).map {

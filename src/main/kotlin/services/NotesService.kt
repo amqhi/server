@@ -67,12 +67,19 @@ class NotesService(private val pool: Pool) {
                 SELECT "id", $9, $10, $11, $12
                 FROM inserted_item
                 RETURNING *
-            )
+            ),
+             updated_user AS (
+                 UPDATE users
+                 SET used_storage = used_storage + $13
+                 WHERE id = $1
+                 RETURNING id
+             )
          SELECT
             i.*,
             n.*
         FROM inserted_item i
-        JOIN inserted_note n ON n.id = i.id;
+        JOIN inserted_note n ON n.id = i.id
+        JOIN updated_user u ON u.id = i.user_id;
         """.trimIndent()
         )
             .execute(
@@ -89,6 +96,7 @@ class NotesService(private val pool: Pool) {
                     subtitle,
                     content,
                     style,
+                    content.encode().toByteArray(Charsets.UTF_8).size.toLong()
                 )
             ).map {
                 Note.from(it.first())
@@ -104,41 +112,75 @@ class NotesService(private val pool: Pool) {
         content: JsonObject?,
         style: JsonObject?,
     ): Future<Void> {
-        return pool.preparedQuery(
-            """
-        WITH updated_item AS (
-            UPDATE "items"
-            SET "name" = COALESCE($1, "name"),
-                "updated_at" = NOW(),
-                "event_at" = COALESCE($2, "event_at"),
-                "parent_id" = COALESCE($3, "parent_id"),
-                "encrypted" = COALESCE($4, "encrypted")
-            WHERE "id" = $5 AND "user_id" = $6
-            RETURNING "id"
-        )
-        UPDATE "notes" n
-        SET "title" = COALESCE($7, n."title"),
-            "subtitle" = COALESCE($8, n."subtitle"),
-            "content" = COALESCE($9, n."content"),
-            "style" = COALESCE($10, n."style")
-        FROM updated_item u
-        WHERE n."id" = u."id"
-    """.trimIndent()
-        )
-            .execute(
-                Tuple.of(
-                    itemAttributes.name,
-                    itemAttributes.eventAt,
-                    itemAttributes.parentId,
-                    itemAttributes.encrypted,
-                    id,
-                    userId,
-                    title,
-                    subtitle,
-                    content,
-                    style
+        // Retrieve the existing note's content to calculate the size difference
+        // then update the note and the user's storage usage
+        return pool.preparedQuery("""
+            SELECT content
+            FROM notes n
+            JOIN items i ON i.id = n.id
+            WHERE n.id = $1 AND i.user_id = $2
+            FOR UPDATE OF n
+        """.trimIndent())
+            .execute(Tuple.of(id, userId))
+            .compose { rows ->
+                if (!rows.iterator().hasNext()) {
+                    return@compose Future.failedFuture("Note not found")
+                }
+
+                val oldContent = rows.iterator().next().getJsonObject("content")
+                val oldSize = oldContent.encode()
+                    .toByteArray(Charsets.UTF_8).size.toLong()
+
+                val newSize = content?.encode()
+                    ?.toByteArray(Charsets.UTF_8)
+                    ?.size
+                    ?.toLong() ?: oldSize
+
+                pool.preparedQuery(
+                    """
+                WITH updated_item AS (
+                    UPDATE items
+                    SET
+                        name = COALESCE($1, name),
+                        updated_at = NOW(),
+                        event_at = COALESCE($2, event_at),
+                        parent_id = COALESCE($3, parent_id),
+                        encrypted = COALESCE($4, encrypted)
+                    WHERE id = $5 AND user_id = $6
+                    RETURNING id
+                ),
+                updated_note AS (
+                    UPDATE notes n
+                    SET
+                        title = COALESCE($7, n.title),
+                        subtitle = COALESCE($8, n.subtitle),
+                        content = COALESCE($9, n.content),
+                        style = COALESCE($10, n.style)
+                    FROM updated_item i
+                    WHERE n.id = i.id
+                    RETURNING n.id
                 )
-            ).mapEmpty()
+                UPDATE users
+                SET used_storage = used_storage + $11
+                WHERE id = $6
+                  AND EXISTS (SELECT 1 FROM updated_note)
+                """.trimIndent()
+                ).execute(
+                    Tuple.of(
+                        itemAttributes.name,
+                        itemAttributes.eventAt,
+                        itemAttributes.parentId,
+                        itemAttributes.encrypted,
+                        id,
+                        userId,
+                        title,
+                        subtitle,
+                        content,
+                        style,
+                        newSize - oldSize
+                    )
+                )
+            }.mapEmpty()
     }
 
 }

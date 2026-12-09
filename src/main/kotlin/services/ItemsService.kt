@@ -269,16 +269,14 @@ class ItemsService(private val pool: Pool, private val storageService: StorageSe
                         if (fileSize == null) {
                             Future.succeededFuture()
                         } else {
-                            storageService.delete("$userId/$id/original").compose {
-                                pool.preparedQuery(
+                            pool.preparedQuery(
                                     """
                             UPDATE "users"
                             SET "used_storage" = "used_storage" - $1
                             WHERE "id" = $2;
-                    """.trimIndent()
+                            """.trimIndent()
                                 )
-                                    .execute(Tuple.of(fileSize, userId))
-                            }
+                                .execute(Tuple.of(fileSize, userId))
                         }
                     }
                     .compose {

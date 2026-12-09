@@ -61,7 +61,7 @@ data class TestRestoreItemResult(
     companion object {
         fun fromJson(jsonObject: JsonObject): TestRestoreItemResult {
             return TestRestoreItemResult(
-                itemId = UUID.fromString(jsonObject.getString("item_id")),
+                itemId = UUID.fromString(jsonObject.getString("id")),
                 parentId = jsonObject.getString("parent_id")?.let { UUID.fromString(it) }
             )
         }

@@ -88,7 +88,6 @@ fun Router.mountThemesRouter(
     patch("/themes/:id").handler { context ->
         context.withAuth(authService) { user ->
             val body = context.body().asJsonObject()
-            println(body)
             val itemId = UUID.fromString(context.pathParam("id"))
             themesService.updateTheme(
                 id = itemId,

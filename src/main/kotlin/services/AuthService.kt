@@ -47,6 +47,8 @@ class AuthService(
     googleClientIdIOS: String = System.getenv("GOOGLE_CLIENT_ID_IOS")
 ) {
 
+    private val revokedTokens = vertx.sharedData().getLocalMap<UUID, Long>("revoked_tokens")
+
     private val config = JWTAuthOptions()
         .setPubSecKeys(
             listOf(
@@ -66,12 +68,19 @@ class AuthService(
     var oauth2: OAuth2Auth? = null
 
     fun authenticate(accessToken: String): Future<AuthenticatedUser> {
-        return jwtAuth.authenticate(TokenCredentials(accessToken)).map { jwtUser ->
-            AuthenticatedUser(
-                id = UUID.fromString(jwtUser.get("sub")),
-                email = jwtUser.get("email"),
-                name = jwtUser.get("name"),
-                deviceId = UUID.fromString(jwtUser.get("device_id")),
+        return jwtAuth.authenticate(TokenCredentials(accessToken)).compose { jwtUser ->
+            val refreshTokenId = UUID.fromString(jwtUser.get("jti"))
+            if(isRefreshTokenRevoked(refreshTokenId)) {
+                // TODO: Replace with domain exception
+                return@compose Future.failedFuture(Exception("Token has been revoked"))
+            }
+            Future.succeededFuture(
+                AuthenticatedUser(
+                    id = UUID.fromString(jwtUser.get("sub")),
+                    email = jwtUser.get("email"),
+                    name = jwtUser.get("name"),
+                    deviceId = UUID.fromString(jwtUser.get("device_id")),
+                )
             )
         }
     }
@@ -153,10 +162,16 @@ class AuthService(
 
     fun logout(accessToken: String): Future<Void> {
         return jwtAuth.authenticate(TokenCredentials(accessToken)).compose {
-            //val refreshTokenId = UUID.fromString(it.get("jti"))
             val userId = UUID.fromString(it.get("sub"))
             val deviceId = UUID.fromString(it.get("device_id"))
-            //  val deviceBitMask = it.get("device_bit_mask")
+            val refreshTokenId = UUID.fromString(it.get("jti"))
+            // TODO: Cache revoked tokens in case the server becomes unavailable.
+            // Keep revoked tokens in memory for 15 minutes.
+            // Reject authentication if the access token belongs to a revoked session.
+            revokedTokens[refreshTokenId] = System.currentTimeMillis() + 15 * 60 * 1000
+
+            // Tokens are also deleted when their associated device is deleted,
+            // because the tokens table references the device ID with ON DELETE CASCADE.
             pool.preparedQuery(
                 """
                 DELETE FROM "user_devices" WHERE id = $1 AND user_id = $2
@@ -165,6 +180,22 @@ class AuthService(
                 .execute(Tuple.of(deviceId, userId))
                 .mapEmpty()
         }
+    }
+
+    /**
+     * Checks whether a refresh token has been revoked.
+     *
+     * Removes the cached entry if it has expired.
+     */
+    fun isRefreshTokenRevoked(tokenId: UUID): Boolean {
+        val expiration = revokedTokens[tokenId] ?: return false
+
+        if (System.currentTimeMillis() >= expiration) {
+            revokedTokens.remove(tokenId)
+            return false
+        }
+
+        return true
     }
 
     fun generatedUserDevice(userId: UUID, name: String?, osType: OsType?, appType: AppType): Future<UserDevice> {

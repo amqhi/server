@@ -36,6 +36,7 @@ fun Router.mountUsersRouter(authService: AuthService, usersService: UsersService
                         .put("login_type", user.loginType?.toString()?.lowercase())
                         .put("created_at", user.createdAt?.toString())
                         .put("updated_at", user.updatedAt?.toString())
+                        .put("birth_date", user.birthDate?.toString())
                         .put("profile_picture_id", user.profilePictureId?.toString())
                         .toString())
                 }

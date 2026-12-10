@@ -13,6 +13,7 @@ data class User(
     val providerId: String? = null,
     val createdAt: OffsetDateTime? = null,
     val updatedAt: OffsetDateTime? = null,
+    val birthDate: OffsetDateTime? = null,
     val profilePictureId: UUID? = null
 ) {
     companion object {

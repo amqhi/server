@@ -35,7 +35,7 @@ class UsersService(private val pool: Pool, private val workerExecutor: WorkerExe
 
     fun getUserById(id: UUID) : Future<User> {
         return pool.preparedQuery("""
-            SELECT id, email, name, login_type, created_at, updated_at, profile_picture_id FROM "users" WHERE id = $1
+            SELECT id, email, name, login_type, created_at, updated_at, birth_date, profile_picture_id FROM "users" WHERE id = $1
         """.trimIndent())
             .execute(Tuple.of(id))
             .map { rows ->
@@ -47,6 +47,7 @@ class UsersService(private val pool: Pool, private val workerExecutor: WorkerExe
                     loginType = row.getStringOrNull("login_type")?.let { LoginType.valueOf(it.uppercase()) },
                     createdAt =  row.getOffsetDateTime("created_at"),
                     updatedAt = row.getOffsetDateTime("updated_at"),
+                    birthDate = row.getValue("birth_date") as? OffsetDateTime,
                     profilePictureId = row.getValue("profile_picture_id") as? UUID
                 )
             }

@@ -7,18 +7,30 @@ import com.amqhi.models.FileItem
 import com.amqhi.models.Folder
 import com.amqhi.models.Item
 import com.amqhi.models.ItemType
+import com.amqhi.models.LoginType
 import com.amqhi.models.Note
 import com.amqhi.models.Song
 import com.amqhi.models.SyncEvent
 import com.amqhi.models.SyncEventResponse
 import com.amqhi.models.SyncEventType
 import com.amqhi.models.Theme
+import com.amqhi.models.User
+import com.amqhi.utils.getStringOrNull
 import io.vertx.core.Future
 import io.vertx.core.json.JsonObject
 import io.vertx.sqlclient.Pool
 import io.vertx.sqlclient.Tuple
+import java.time.OffsetDateTime
 import java.util.UUID
 
+/**
+ * Sync events represent item changes by default, but can also represent
+ * non-item changes, such as user profile updates and browsing history updates.
+ *
+ * Each session fetches pending sync events through the API.
+ * Each event includes data corresponding to its event type
+ * (e.g., note data for note updates).
+ */
 class SyncEventsService(private val pool: Pool) {
 
     /**
@@ -38,7 +50,9 @@ class SyncEventsService(private val pool: Pool) {
                     SyncEvent.from(it) }
             }
             .compose { events ->
-                val itemIds = events.map {it.itemId}.toTypedArray()
+                // UPDATE_PROFILE is a non-item event, so exclude it from the item ID list.
+                val itemIds = events.filter { it.type != SyncEventType.UPDATE_PROFILE }.map {it.itemId}.toTypedArray()
+
                 val noteIds = events.filter { it.itemType == ItemType.NOTE }.map { it.itemId }.toTypedArray()
                 val fileIds = events.filter { it.itemType == ItemType.FILE }.map { it.itemId }.toTypedArray()
                 val songIds = events.filter { it.itemType == ItemType.SONG }.map { it.itemId }.toTypedArray()
@@ -236,7 +250,26 @@ class SyncEventsService(private val pool: Pool) {
                             Theme.from(it)
                         }
                     }
-                Future.all(listOf(itemsFuture, notesFuture, filesFuture, foldersFuture, songsFuture, albumsFuture, linksFuture, themesFuture, artistsFuture, aliasesFuture)).map {
+
+                val profileFuture = pool.preparedQuery("""
+                    SELECT email, name, login_type, created_at, updated_at, birth_date, profile_picture_id FROM "users" WHERE id = $1
+                """.trimIndent())
+                    .execute(Tuple.of(userId))
+                    .map { rows ->
+                        val row = rows.first()
+                        User(
+                            id = userId,
+                            name = row.getString("name"),
+                            email = row.getString("email"),
+                            loginType = row.getStringOrNull("login_type")?.let { LoginType.valueOf(it.uppercase()) },
+                            createdAt =  row.getOffsetDateTime("created_at"),
+                            updatedAt = row.getOffsetDateTime("updated_at"),
+                            birthDate = row.getValue("birth_date") as OffsetDateTime?,
+                            profilePictureId = row.getValue("profile_picture_id") as? UUID
+                        )
+                    }
+
+                Future.all(listOf(itemsFuture, notesFuture, filesFuture, foldersFuture, songsFuture, albumsFuture, linksFuture, themesFuture, artistsFuture, aliasesFuture, profileFuture)).map {
                     val itemsMap = itemsFuture.result().associateBy { it.id }
                     val notesMap = notesFuture.result().associateBy { it.id }
                     val filesMap = filesFuture.result().associateBy { it.id }
@@ -248,68 +281,86 @@ class SyncEventsService(private val pool: Pool) {
                     val artistsMap = artistsFuture.result().associateBy { it.id }
                     val aliasesMap = aliasesFuture.result().associateBy { it.id }
                     events.map {
-                        when(it.itemType) {
-                            ItemType.SONG -> {
+                        when(it.type) {
+                            SyncEventType.UPDATE_PROFILE -> {
+                                val user = profileFuture.result()
                                 SyncEventResponse(
                                     event = it,
-                                    songsMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
-                                )
-                            }
-                            ItemType.ALBUM -> {
-                                SyncEventResponse(
-                                    event = it,
-                                    albumsMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
-                                )
-                            }
-                            ItemType.LINK -> {
-                                SyncEventResponse(
-                                    event = it,
-                                    linksMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
-                                )
-                            }
-                            ItemType.THEME -> {
-                                SyncEventResponse(
-                                    event = it,
-                                    themesMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
-                                )
-                            }
-                            ItemType.ALIAS -> {
-                                SyncEventResponse(
-                                    event = it,
-                                    aliasesMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
-                                )
-                            }
-                            ItemType.ARTIST -> {
-                                SyncEventResponse(
-                                    event = it,
-                                    artistsMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
-                                )
-                            }
-                            ItemType.NOTE -> {
-                                SyncEventResponse(
-                                    event = it,
-                                    notesMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
-                                )
-                            }
-                            ItemType.FILE -> {
-                                SyncEventResponse(
-                                    event = it,
-                                    filesMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
-                                )
-                            }
-                            ItemType.FOLDER -> {
-                                SyncEventResponse(
-                                    event = it,
-                                    item = foldersMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                    data = JsonObject()
+                                        .put("email", user.email)
+                                        .put("name", user.name)
+                                        .put("login_type", user.loginType?.toString()?.lowercase())
+                                        .put("created_at", user.createdAt?.toString())
+                                        .put("updated_at", user.updatedAt?.toString())
+                                        .put("profile_picture_id", user.profilePictureId?.toString())
                                 )
                             }
                             else -> {
-                                SyncEventResponse(
-                                    event = it,
-                                    itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
-                                )
+                                when(it.itemType) {
+                                    ItemType.SONG -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            songsMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                    ItemType.ALBUM -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            albumsMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                    ItemType.LINK -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            linksMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                    ItemType.THEME -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            themesMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                    ItemType.ALIAS -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            aliasesMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                    ItemType.ARTIST -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            artistsMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                    ItemType.NOTE -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            notesMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                    ItemType.FILE -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            filesMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                    ItemType.FOLDER -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            data = foldersMap[it.itemId]?.toJson() ?: itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                    else -> {
+                                        SyncEventResponse(
+                                            event = it,
+                                            itemsMap[it.itemId]?.toJson() ?: JsonObject().put("id", it.itemId.toString())
+                                        )
+                                    }
+                                }
                             }
                         }
+
                     }
                 }
             }

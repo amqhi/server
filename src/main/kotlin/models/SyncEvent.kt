@@ -6,7 +6,7 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 enum class SyncEventType {
-    CREATE, UPDATE, MOVE, RESTORE, SOFT_DELETE, DELETE
+    CREATE, UPDATE, MOVE, RESTORE, SOFT_DELETE, DELETE, UPDATE_PROFILE
 }
 
 data class SyncEvent(
@@ -30,13 +30,19 @@ data class SyncEvent(
 
 data class SyncEventResponse(
     val event: SyncEvent,
-    val item: JsonObject
+    val data: JsonObject
 ) {
     fun toJson(): JsonObject {
-        return JsonObject()
-            .put("type", event.type.toString().lowercase())
-            .put("occurred_at", event.occurredAt.toString())
-            .put("item_type", event.itemType.toString().lowercase())
-            .put("item", item)
+        return when(event.type) {
+            SyncEventType.UPDATE_PROFILE -> JsonObject()
+                .put("type", event.type.toString().lowercase())
+                .put("occurred_at", event.occurredAt.toString())
+                .put("profile", data)
+            else -> JsonObject()
+                .put("type", event.type.toString().lowercase())
+                .put("occurred_at", event.occurredAt.toString())
+                .put("item_type", event.itemType.toString().lowercase())
+                .put("item", data)
+        }
     }
 }

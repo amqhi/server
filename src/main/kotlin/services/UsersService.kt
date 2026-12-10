@@ -8,6 +8,7 @@ import io.vertx.core.Future
 import io.vertx.core.WorkerExecutor
 import io.vertx.sqlclient.Pool
 import io.vertx.sqlclient.Tuple
+import java.time.OffsetDateTime
 import java.util.UUID
 
 class UsersService(private val pool: Pool, private val workerExecutor: WorkerExecutor) {
@@ -51,6 +52,21 @@ class UsersService(private val pool: Pool, private val workerExecutor: WorkerExe
                     profilePictureId = row.getValue("profile_picture_id") as? UUID
                 )
             }
+    }
+
+    fun updateUserProfile(userId: UUID, name: String?, birthDate: OffsetDateTime? = null, profilePictureId: UUID? = null) : Future<Void> {
+        // TODO: Allow partial profile updates without explicitly passing existing values.
+        // TODO: Update updated_at only when at least one value changes.
+        return pool.preparedQuery("""
+            UPDATE users SET
+            "name" = COALESCE($1, "name"),
+            "birth_date" = $2,
+            "profile_picture_id" = $3,
+            updated_at = NOW()
+            WHERE "id" = $4;
+        """.trimIndent())
+            .execute(Tuple.of(name, birthDate, profilePictureId,userId))
+            .mapEmpty()
     }
 
     fun softDeleteUserById(userId: UUID) : Future<Void> {

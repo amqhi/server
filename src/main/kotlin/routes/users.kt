@@ -2,13 +2,18 @@ package com.amqhi.routes
 
 import com.amqhi.common.success
 import com.amqhi.common.withAuth
+import com.amqhi.models.ItemType
+import com.amqhi.models.SyncEventType
 import com.amqhi.services.AuthService
+import com.amqhi.services.SyncEventsService
 import com.amqhi.services.UsersService
 import io.netty.handler.codec.http.HttpResponseStatus
 import io.vertx.core.json.JsonObject
 import io.vertx.ext.web.Router
+import java.time.OffsetDateTime
+import java.util.UUID
 
-fun Router.mountUsersRouter(authService: AuthService, usersService: UsersService) {
+fun Router.mountUsersRouter(authService: AuthService, syncEventsService: SyncEventsService, usersService: UsersService) {
     post("/users").handler { context ->
         val body = context.body().asJsonObject()
         usersService.createdUser(
@@ -45,6 +50,33 @@ fun Router.mountUsersRouter(authService: AuthService, usersService: UsersService
                 context.response().putHeader("content-type", "text/plain")
                     .setStatusCode(HttpResponseStatus.INTERNAL_SERVER_ERROR.code()).end("OMG")
             }
+        }
+    }
+
+    patch("/users/me").handler { context ->
+        context.withAuth(authService) { authenticatedUser ->
+            val body = context.body().asJsonObject()
+            usersService.updateUserProfile(
+                userId = authenticatedUser.id,
+                name = body.getValue("name") as? String,
+                birthDate = (body.getValue("birth_date") as? String)?.let { OffsetDateTime.parse(it)},
+                profilePictureId = (body.getValue("profile_picture_id") as? String)?.let { UUID.fromString(it) }
+            ).onSuccess {
+                syncEventsService.saveEvent(
+                    itemId = authenticatedUser.id,
+                    eventType = SyncEventType.UPDATE_PROFILE,
+                    deviceId = authenticatedUser.deviceId,
+                    userId = authenticatedUser.id,
+                    itemType = ItemType.NOTE
+                ).onSuccess {
+                    context.success()
+                }
+            }
+                .onFailure {
+                    // TODO: Implement onFailure block for PATCH /users/me
+                    context.response().putHeader("content-type", "text/plain")
+                        .setStatusCode(HttpResponseStatus.INTERNAL_SERVER_ERROR.code()).end("OMG")
+                }
         }
     }
 

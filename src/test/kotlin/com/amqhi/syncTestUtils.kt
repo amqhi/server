@@ -10,18 +10,35 @@ import java.net.http.HttpResponse
 import java.time.OffsetDateTime
 import java.util.UUID
 
+/**
+ * item contains the item data associated with item-related events,
+ * and is an empty JsonObject for non-item events.
+ *
+ * profile contains the updated user profile associated with profile update events,
+ * and is an empty JsonObject for all other events.
+ */
 data class TestSyncEvent(
     val type: SyncEventType,
     val occurredAt: OffsetDateTime,
-    val item: JsonObject
+    val item: JsonObject,
+    val profile: JsonObject
 ) {
     companion object {
         fun fromJson(jsonObject: JsonObject): TestSyncEvent {
-            return TestSyncEvent(
-                type = SyncEventType.valueOf(jsonObject.getString("type").uppercase()),
-                occurredAt = OffsetDateTime.parse(jsonObject.getString("occurred_at")),
-                item = jsonObject.getJsonObject("item")
-            )
+            return when(val type = SyncEventType.valueOf(jsonObject.getString("type").uppercase())) {
+                SyncEventType.UPDATE_PROFILE -> TestSyncEvent(
+                    type = type,
+                    occurredAt = OffsetDateTime.parse(jsonObject.getString("occurred_at")),
+                    item = JsonObject(),
+                    profile = jsonObject.getJsonObject("profile")
+                )
+                else -> TestSyncEvent(
+                    type = type,
+                    occurredAt = OffsetDateTime.parse(jsonObject.getString("occurred_at")),
+                    item = jsonObject.getJsonObject("item"),
+                    profile = JsonObject()
+                )
+            }
         }
     }
 }

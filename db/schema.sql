@@ -24,7 +24,8 @@ CREATE TYPE "sync_event_type" as ENUM (
     'move',
     'soft_delete',
     'restore',
-    'delete'
+    'delete',
+    'update_profile'
 );
 
 CREATE TYPE os_type as ENUM (
@@ -222,9 +223,14 @@ CREATE TABLE IF NOT EXISTS "shares" (
     );
 
 CREATE TABLE IF NOT EXISTS "sync_events" (
+-- item_id represents the item's ID by default.
+-- For non-item sync events, it stores the ID of the corresponding resource,
+-- such as a user ID or browsing history ID.
     "item_id" UUID NOT NULL,
     "user_id" UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
     "device_id" UUID NOT NULL REFERENCES "user_devices"("id") ON DELETE CASCADE,
+-- item_type represents the item's type by default.
+-- For non-item sync events, an arbitrary item type is used.
     "item_type" ITEM_TYPE NOT NULL,
     "type" SYNC_EVENT_TYPE NOT NULL,
     "occurred_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),

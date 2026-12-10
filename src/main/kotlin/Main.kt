@@ -176,6 +176,7 @@ class App : AbstractVerticle() {
         )
         router.mountUsersRouter(
             authService,
+            syncEventsService,
             UsersService(
                 databaseProvider.pool,
                 passwordWorkerPool

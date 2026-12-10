@@ -130,7 +130,7 @@ fun Router.mountFilesRouter(authService: AuthService, syncEventsService: SyncEve
                         itemId = UUID.fromString(itemId),
                         itemType = ItemType.FILE,
                         eventType = SyncEventType.CREATE,
-                        bitMask = user.deviceBitMask,
+                        deviceId = user.deviceId,
                         userId = user.id,
                     )
                         .onComplete {

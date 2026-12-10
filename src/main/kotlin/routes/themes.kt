@@ -68,7 +68,7 @@ fun Router.mountThemesRouter(
                 syncEventsService.saveEvent(
                     itemId = theme.id,
                     eventType = SyncEventType.CREATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.THEME,
                 ).onComplete {
@@ -98,7 +98,7 @@ fun Router.mountThemesRouter(
                 syncEventsService.saveEvent(
                     itemId = itemId,
                     eventType = SyncEventType.UPDATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.THEME,
                 ).onComplete {

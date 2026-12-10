@@ -21,13 +21,18 @@ import java.util.UUID
 
 class SyncEventsService(private val pool: Pool) {
 
-    fun getEvents(deviceBitMask: Int, userId: UUID) : Future<List<SyncEventResponse>> {
+    /**
+     * Retrieves pending sync events for a device and their associated item data.
+     *
+     * Items are grouped by type and fetched concurrently to reduce database queries.
+     */
+    fun getEvents(deviceId: UUID, userId: UUID) : Future<List<SyncEventResponse>> {
         return pool.preparedQuery("""
               SELECT * FROM sync_events
-            WHERE user_id = $1 AND (synced_devices & $2) = 0
+            WHERE user_id = $1 AND device_id = $2
         ORDER BY occurred_at;
     """)
-            .execute(Tuple.of(userId, deviceBitMask))
+            .execute(Tuple.of(userId, deviceId))
             .map { rows ->
                 rows.map {
                     SyncEvent.from(it) }
@@ -310,92 +315,138 @@ class SyncEventsService(private val pool: Pool) {
             }
     }
 
-    fun saveEvent(itemId: UUID, eventType: SyncEventType, bitMask: Int, userId: UUID, itemType: ItemType) : Future<SyncEvent> {
-        return pool.preparedQuery("""
-            INSERT INTO sync_events(item_id, item_type, type, synced_devices, occurred_at, user_id) VALUES ($1, $2, $3, $4, NOW(), $5)
-            ON CONFLICT (item_id) DO UPDATE SET item_type = $2, type = $3, synced_devices = $4, occurred_at = NOW()
-                RETURNING *
-        """.trimIndent())
-            .execute(Tuple.of(
-                itemId,
-                itemType.toString().lowercase(),
-                eventType.toString().lowercase(),
-                bitMask,
-                userId
-            ))
-            .map { rows ->
-                if(!rows.any()) {
-                    // TODO: replace with a better exception
-                    throw Exception("OMG")
-                }
-                SyncEvent.from(rows.first())
-            }
-    }
+    /**
+     * Upserts sync events for all devices belonging to the user,
+     * excluding the device that originated the change.
+     *
+     * Each device maintains an independent pending event.
+     */
+    fun saveEvent(
+        itemId: UUID,
+        eventType: SyncEventType,
+        deviceId: UUID,
+        userId: UUID,
+        itemType: ItemType
+    ): Future<List<SyncEvent>> {
 
-    fun saveEvent(itemChanges: List<Pair<UUID, ItemType>>, eventType: SyncEventType, bitMask: Int, userId: UUID) : Future<SyncEvent> {
         return pool.preparedQuery("""
-            INSERT INTO sync_events(item_id, item_type, type, synced_devices, occurred_at, user_id) VALUES ($1, $2, $3, $4, NOW(), $5)
-            ON CONFLICT (item_id) DO UPDATE SET item_type = $2, type = $3, synced_devices = $4, occurred_at = NOW()
-                RETURNING *
-        """.trimIndent())
-            .executeBatch(itemChanges.map { pair ->
+        INSERT INTO sync_events (
+            item_id,
+            user_id,
+            device_id,
+            item_type,
+            type,
+            occurred_at
+        )
+        SELECT
+            $1, $4, d.id, $2, $3, NOW()
+        FROM user_devices d
+        WHERE d.user_id = $4
+          AND d.id <> $5
+        ON CONFLICT (item_id, device_id)
+        DO UPDATE SET
+            item_type = EXCLUDED.item_type,
+            type = EXCLUDED.type,
+            occurred_at = NOW()
+        RETURNING *
+    """.trimIndent())
+            .execute(
                 Tuple.of(
-                    pair.first,
-                    pair.second.toString().lowercase(),
+                    itemId,
+                    itemType.toString().lowercase(),
                     eventType.toString().lowercase(),
-                    bitMask,
-                    userId
+                    userId,
+                    deviceId
                 )
-            })
+            )
             .map { rows ->
-                if(!rows.any()) {
-                    // TODO: replace with a better exception
-                    throw Exception("OMG")
-                }
-                SyncEvent.from(rows.first())
+                rows.map { SyncEvent.from(it) }
             }
     }
 
+    /**
+     * Upserts sync events for multiple items across all devices belonging to the user,
+     * excluding the device that originated the changes.
+     *
+     * Each device maintains an independent pending event.
+     */
+    fun saveEvent(
+        itemChanges: List<Pair<UUID, ItemType>>,
+        eventType: SyncEventType,
+        deviceId: UUID,
+        userId: UUID
+    ): Future<List<SyncEvent>> {
 
-    fun acknowledgeEvents(itemIds: Array<UUID>, bitMask: Int, userId: UUID): Future<Unit> {
+        if (itemChanges.isEmpty()) {
+            return Future.succeededFuture(emptyList())
+        }
+
         return pool.preparedQuery("""
-                  WITH target AS (
-                    SELECT COALESCE(SUM(bit_mask), 0) AS mask 
-                    FROM user_devices 
-                    WHERE user_id = $2
+        INSERT INTO sync_events (
+            item_id,
+            user_id,
+            device_id,
+            item_type,
+            type,
+            occurred_at
+        )
+        SELECT
+            items.item_id,
+            $3,
+            devices.id,
+            items.item_type::ITEM_TYPE,
+            $4::SYNC_EVENT_TYPE,
+            NOW()
+        FROM unnest($1::UUID[], $2::TEXT[])
+            AS items(item_id, item_type)
+        CROSS JOIN user_devices devices
+        WHERE devices.user_id = $3
+          AND devices.id <> $5
+        ON CONFLICT (item_id, device_id)
+        DO UPDATE SET
+            item_type = EXCLUDED.item_type,
+            type = EXCLUDED.type,
+            occurred_at = NOW()
+        RETURNING *
+    """.trimIndent())
+            .execute(
+                Tuple.of(
+                    itemChanges.map { it.first }.toTypedArray(),
+                    itemChanges.map {
+                        it.second.toString().lowercase()
+                    }.toTypedArray(),
+                    userId,
+                    eventType.toString().lowercase(),
+                    deviceId
                 )
-                UPDATE sync_events 
-                SET synced_devices = synced_devices | $1 
-                FROM target
-                WHERE user_id = $2 AND item_id = ANY($3)
-                RETURNING target.mask AS target_mask;
-            """.trimIndent())
-            .execute(Tuple.of(bitMask,userId, itemIds))
-            .compose { rowSet ->
-                val row = rowSet.first()
-
-                val targetMask = row.getInteger("target_mask")
-
-                pool.preparedQuery("DELETE FROM sync_events WHERE user_id = $1 AND synced_devices = $2")
-                    .execute(Tuple.of(userId, targetMask))
-                    .mapEmpty()
+            )
+            .map { rows ->
+                rows.map { SyncEvent.from(it) }
             }
     }
 
-    fun acknowledgeAll(bitMask: Int, userId: UUID): Future<Unit> {
+    /**
+     * Acknowledges the specified sync events for a device.
+     * Acknowledged sync events are deleted.
+     */
+    fun acknowledgeEvents(itemIds: Array<UUID>, deviceId: UUID, userId: UUID): Future<Unit> {
         return pool.preparedQuery("""
-                  WITH target AS (
-                    SELECT COALESCE(SUM(bit_mask), 0) AS mask 
-                    FROM user_devices 
-                    WHERE user_id = $2
-                )
-                UPDATE sync_events 
-                SET synced_devices = synced_devices | $1 
-                FROM target
-                WHERE user_id = $2
-                RETURNING target.mask AS target_mask;
+                DELETE FROM sync_events 
+                WHERE user_id = $1 AND item_id = ANY($2) AND device_id = $3;
             """.trimIndent())
-            .execute(Tuple.of(bitMask,userId))
+            .execute(Tuple.of(userId, itemIds, deviceId))
+            .mapEmpty()
+    }
+
+    /**
+     * Acknowledges all sync events for a device.
+     */
+    fun acknowledgeAll(deviceId: UUID, userId: UUID): Future<Unit> {
+        return pool.preparedQuery("""
+                DELETE FROM sync_events 
+                WHERE user_id = $1 AND device_id = $2;
+            """.trimIndent())
+            .execute(Tuple.of(userId, deviceId))
             .mapEmpty()
     }
 }

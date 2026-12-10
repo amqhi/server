@@ -44,7 +44,7 @@ fun Router.mountFoldersRouter(authService: AuthService, foldersService: FoldersS
                 syncEventsService.saveEvent(
                     itemId = folder.id,
                     eventType = SyncEventType.CREATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.FOLDER
                 ).onComplete {

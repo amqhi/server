@@ -68,7 +68,7 @@ fun Router.mountAlbumsRouter(
                 syncEventsService.saveEvent(
                     itemId = album.id,
                     eventType = SyncEventType.CREATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.ALBUM,
                 ).onComplete {
@@ -98,7 +98,7 @@ fun Router.mountAlbumsRouter(
                 syncEventsService.saveEvent(
                     itemId = itemId,
                     eventType = SyncEventType.UPDATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.ALBUM,
                 ).onComplete {

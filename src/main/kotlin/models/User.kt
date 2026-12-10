@@ -33,8 +33,7 @@ data class AuthenticatedUser(
     val id: UUID,
     val name: String,
     val email: String,
-    val deviceId: UUID,
-    val deviceBitMask: Int
+    val deviceId: UUID
 )
 
 enum class LoginType {

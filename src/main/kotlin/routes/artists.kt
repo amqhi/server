@@ -63,7 +63,7 @@ fun Router.mountArtistsRouter(authService: AuthService, syncEventsService: SyncE
                 syncEventsService.saveEvent(
                     itemId = artist.id,
                     eventType = SyncEventType.CREATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.ARTIST,
                 ).onComplete {
@@ -93,7 +93,7 @@ fun Router.mountArtistsRouter(authService: AuthService, syncEventsService: SyncE
                 syncEventsService.saveEvent(
                     itemId = itemId,
                     eventType = SyncEventType.UPDATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.ARTIST,
                 ).onComplete {

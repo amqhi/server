@@ -27,7 +27,7 @@ fun Router.mountSyncRouter(authService: AuthService, syncEventsService: SyncEven
 
     get("/sync/events").handler { context ->
         context.withAuth(authService) { user ->
-            syncEventsService.getEvents(user.deviceBitMask, user.id)
+            syncEventsService.getEvents(user.deviceId, user.id)
                 .onSuccess {
                     context.response().setStatusCode(200).end(JsonObject()
                         // TODO: Split events if the payload is too large.
@@ -50,7 +50,7 @@ fun Router.mountSyncRouter(authService: AuthService, syncEventsService: SyncEven
             // TODO: Handle failure to retrieve item IDs from request
             val itemIds = context.body().asJsonObject().getJsonArray("item_ids").map { UUID.fromString(it.toString()) }.toTypedArray()
             syncEventsService.acknowledgeEvents(
-                bitMask = user.deviceBitMask,
+                deviceId = user.deviceId,
                 userId = user.id,
                 itemIds = itemIds
             ).onSuccess {
@@ -68,7 +68,7 @@ fun Router.mountSyncRouter(authService: AuthService, syncEventsService: SyncEven
     post("/sync/events/acknowledge/all").handler { context ->
         context.withAuth(authService) { user ->
             syncEventsService.acknowledgeAll(
-                bitMask = user.deviceBitMask,
+                deviceId = user.deviceId,
                 userId = user.id
             ).onSuccess {
                 context.success()

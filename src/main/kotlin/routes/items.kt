@@ -87,7 +87,7 @@ fun Router.mountItemsRouter(
                         itemId = itemId,
                         itemType = itemType,
                         eventType = SyncEventType.UPDATE,
-                        bitMask = user.deviceBitMask,
+                        deviceId = user.deviceId,
                         userId = user.id,
                     ).onComplete {
                         context.success()
@@ -113,7 +113,7 @@ fun Router.mountItemsRouter(
                         itemId = itemId,
                         itemType = result.itemType,
                         eventType = SyncEventType.RESTORE,
-                        bitMask = user.deviceBitMask,
+                        deviceId = user.deviceId,
                         userId = user.id,
                     ).onComplete {
                         val json = JsonObject()
@@ -148,7 +148,7 @@ fun Router.mountItemsRouter(
                             )
                         },
                         eventType = SyncEventType.RESTORE,
-                        bitMask = user.deviceBitMask,
+                        deviceId = user.deviceId,
                         userId = user.id,
                     ).onComplete {
                         val jsonArray = JsonArray()
@@ -192,7 +192,7 @@ fun Router.mountItemsRouter(
                         itemId = itemId,
                         itemType = itemType,
                         eventType = SyncEventType.MOVE,
-                        bitMask = user.deviceBitMask,
+                        deviceId = user.deviceId,
                         userId = user.id,
                     ).onComplete {
                         context.success()
@@ -225,7 +225,7 @@ fun Router.mountItemsRouter(
                     syncEventsService.saveEvent(
                         itemChanges = result,
                         eventType = SyncEventType.MOVE,
-                        bitMask = user.deviceBitMask,
+                        deviceId = user.deviceId,
                         userId = user.id,
                     ).onComplete {
                         context.success()
@@ -252,7 +252,7 @@ fun Router.mountItemsRouter(
                     itemId = itemId,
                     itemType = itemType,
                     eventType = SyncEventType.SOFT_DELETE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                 ).onComplete { d , t ->
                     context.success()
@@ -277,7 +277,7 @@ fun Router.mountItemsRouter(
                 syncEventsService.saveEvent(
                     itemChanges = result,
                     eventType = SyncEventType.SOFT_DELETE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                 ).onComplete { d , t ->
                     context.success()
@@ -302,7 +302,7 @@ fun Router.mountItemsRouter(
                     itemId = itemId,
                     itemType = itemType,
                     eventType = SyncEventType.DELETE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                 ).onComplete { d, t->
                     context.success()
@@ -327,7 +327,7 @@ fun Router.mountItemsRouter(
                 syncEventsService.saveEvent(
                     itemChanges = result,
                     eventType = SyncEventType.DELETE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                 ).onComplete { d, t->
                     context.success()

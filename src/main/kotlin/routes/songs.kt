@@ -68,7 +68,7 @@ fun Router.mountSongsRouter(
                 syncEventsService.saveEvent(
                     itemId = song.id,
                     eventType = SyncEventType.CREATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.SONG,
                 ).onComplete {
@@ -98,7 +98,7 @@ fun Router.mountSongsRouter(
                 syncEventsService.saveEvent(
                     itemId = itemId,
                     eventType = SyncEventType.UPDATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.SONG,
                 ).onComplete {

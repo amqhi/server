@@ -72,7 +72,6 @@ class AuthService(
                 email = jwtUser.get("email"),
                 name = jwtUser.get("name"),
                 deviceId = UUID.fromString(jwtUser.get("device_id")),
-                deviceBitMask = jwtUser.get("device_bit_mask"),
             )
         }
     }

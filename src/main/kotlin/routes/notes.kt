@@ -67,7 +67,7 @@ fun Router.mountNotesRouter(authService: AuthService, notesService: NotesService
                 syncEventsService.saveEvent(
                     itemId = note.id,
                     eventType = SyncEventType.CREATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.NOTE,
                 ).onComplete {
@@ -100,7 +100,7 @@ fun Router.mountNotesRouter(authService: AuthService, notesService: NotesService
                 syncEventsService.saveEvent(
                     itemId = itemId,
                     eventType = SyncEventType.UPDATE,
-                    bitMask = user.deviceBitMask,
+                    deviceId = user.deviceId,
                     userId = user.id,
                     itemType = ItemType.NOTE,
                 ).onComplete {

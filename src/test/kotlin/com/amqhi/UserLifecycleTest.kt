@@ -49,7 +49,9 @@ class UserLifecycleTest {
             val ensureLoggedOutResponse = client.send(ensureLoggedOutRequest, HttpResponse.BodyHandlers.ofString())
             assert(ensureLoggedOutResponse.statusCode() != 200)
 
-            deleteTestUser(client = client, baseUrl = baseUrl, accessToken = session.accessToken)
+            val session2 = testLogin(client, baseUrl = baseUrl, user = user, deviceName = "ENIAC", deviceOs = "windows", appType = AppType.WEB)
+
+            deleteTestUser(client = client, baseUrl = baseUrl, accessToken = session2.accessToken)
 
         }
 }

@@ -198,7 +198,7 @@ class SyncEventsService(private val pool: Pool) {
                             i.*,
                             a.*
                         FROM items i
-                        INNER JOIN files a ON i.id = a.id
+                        INNER JOIN aliases a ON i.id = a.id
                         WHERE i.user_id = $1
                           AND i.id = ANY($2)
                           AND i.type = 'alias';  

@@ -10,6 +10,7 @@ import com.amqhi.routes.mountFilesRouter
 import com.amqhi.routes.mountFoldersRouter
 import com.amqhi.routes.mountItemsRouter
 import com.amqhi.routes.mountNotesRouter
+import com.amqhi.routes.mountPreferencesRouter
 import com.amqhi.routes.mountSongsRouter
 import com.amqhi.routes.mountSyncRouter
 import com.amqhi.routes.mountThemesRouter
@@ -165,6 +166,11 @@ class App : AbstractVerticle() {
                 databaseProvider.pool
             ),
             syncEventsService
+        )
+        router.mountPreferencesRouter(
+            authService,
+            syncEventsService,
+            PreferencesService(databaseProvider.pool)
         )
         router.mountSongsRouter(
             authService,

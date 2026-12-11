@@ -1,0 +1,1 @@
+ALTER TYPE "sync_event_type" ADD VALUE 'update_preference';

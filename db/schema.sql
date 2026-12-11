@@ -25,7 +25,8 @@ CREATE TYPE "sync_event_type" as ENUM (
     'soft_delete',
     'restore',
     'delete',
-    'update_profile'
+    'update_profile',
+    'update_preference'
 );
 
 CREATE TYPE os_type as ENUM (
@@ -181,11 +182,10 @@ CREATE INDEX "browsing_history_index_0"
     ON "browsing_history" ("created_at", "user_id");
 
 CREATE TABLE IF NOT EXISTS "preferences" (
-                                             "id" UUID NOT NULL DEFAULT gen_random_uuid(),
-    "user_id" UUID NOT NULL,
-    "data" JSONB NOT NULL,
+    "user_id" UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
     "app_type" APP_TYPE NOT NULL,
-    PRIMARY KEY("id")
+    "data" JSONB NOT NULL,
+    PRIMARY KEY ("user_id", "app_type")
     );
 
 CREATE TABLE IF NOT EXISTS "user_devices" (
@@ -280,9 +280,6 @@ ALTER TABLE "shares"
     ADD FOREIGN KEY("item_id") REFERENCES "items"("id")
         ON UPDATE NO ACTION ON DELETE CASCADE;
 ALTER TABLE "browsing_history"
-    ADD FOREIGN KEY("user_id") REFERENCES "users"("id")
-        ON UPDATE NO ACTION ON DELETE CASCADE;
-ALTER TABLE "preferences"
     ADD FOREIGN KEY("user_id") REFERENCES "users"("id")
         ON UPDATE NO ACTION ON DELETE CASCADE;
 

@@ -3,6 +3,7 @@ package com.amqhi
 import com.amqhi.common.LogConfig
 import com.amqhi.common.DatabaseProvider
 import com.amqhi.routes.mountAlbumsRouter
+import com.amqhi.routes.mountAliasesRouter
 import com.amqhi.routes.mountArtistsRouter
 import com.amqhi.routes.mountAuthRouter
 import com.amqhi.routes.mountFilesRouter
@@ -124,6 +125,11 @@ class App : AbstractVerticle() {
             authService,
             syncEventsService,
             albumsService
+        )
+        router.mountAliasesRouter(
+            authService,
+            syncEventsService,
+            AliasesService(databaseProvider.pool)
         )
         router.mountArtistsRouter(
             authService,

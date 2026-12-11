@@ -48,7 +48,7 @@ data class ItemAttributes(
         fun from(jsonObject: JsonObject) : ItemAttributes {
             return ItemAttributes(
                 name = jsonObject.getValue("name") as? String,
-                eventAt = jsonObject.getValue("event_at") as? OffsetDateTime,
+                eventAt = (jsonObject.getValue("event_at") as? String)?.let { OffsetDateTime.parse(it)},
                 parentId = (jsonObject.getValue("parent_id") as? String)?.let { UUID.fromString(it) },
                 encrypted = jsonObject.getValue("encrypted") as? Boolean ?: false,
                 comment = jsonObject.getValue("comment") as? String,

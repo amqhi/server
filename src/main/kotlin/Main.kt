@@ -178,8 +178,7 @@ class App : AbstractVerticle() {
             authService,
             syncEventsService,
             UsersService(
-                databaseProvider.pool,
-                passwordWorkerPool
+                databaseProvider.pool
             )
         )
 

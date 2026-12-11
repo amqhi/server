@@ -16,11 +16,16 @@ import java.util.UUID
 fun Router.mountUsersRouter(authService: AuthService, syncEventsService: SyncEventsService, usersService: UsersService) {
     post("/users").handler { context ->
         val body = context.body().asJsonObject()
-        usersService.createdUser(
-            email = body.getString("email"),
-            name = body.getString("name"),
-            rawPassword = body.getString("password")
-        ).onSuccess {
+        val email = body.getString("email")
+        val name = body.getString("name")
+        val rawPassword = body.getString("password")
+        authService.hashPassword(rawPassword).compose { hashedPassword ->
+            usersService.createdUser(
+                email = email,
+                name = name,
+                hashedPassword = hashedPassword
+            )
+        }.onSuccess {
             context.success()
         }.onFailure { throwable ->
             throwable.printStackTrace()
@@ -77,6 +82,28 @@ fun Router.mountUsersRouter(authService: AuthService, syncEventsService: SyncEve
                     context.response().putHeader("content-type", "text/plain")
                         .setStatusCode(HttpResponseStatus.INTERNAL_SERVER_ERROR.code()).end("OMG")
                 }
+        }
+    }
+
+    patch("/users/me/password").handler { context ->
+        context.withAuth(authService) { user ->
+            val body = context.body().asJsonObject()
+            val currentPassword = body.getString("current_password")
+            val newRawPassword = body.getString("new_password")
+            authService.changePassword(
+                userId = user.id,
+                currentPassword = currentPassword,
+                newPassword = newRawPassword,
+                // Device ID is required to preserve the current session while invalidating others.
+                deviceId = user.deviceId
+            ).onSuccess {
+                context.success()
+            }
+            .onFailure {
+                // TODO: Implement onFailure block for PATCH /users/me/password
+                context.response().putHeader("content-type", "text/plain")
+                    .setStatusCode(HttpResponseStatus.INTERNAL_SERVER_ERROR.code()).end("OMG")
+            }
         }
     }
 

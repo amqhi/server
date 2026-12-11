@@ -41,7 +41,7 @@ fun createTestUser(client: HttpClient, baseUrl: String, user: TestUser) {
     assert(registerResponse.statusCode() == 200)
 }
 
-fun testLogin(client: HttpClient, baseUrl: String, user: TestUser, deviceName: String, deviceOs: String, appType: AppType) : TestSession {
+fun testLoginRequest(client: HttpClient, baseUrl: String, user: TestUser, deviceName: String, deviceOs: String, appType: AppType) : HttpRequest {
     val loginBody = mapOf(
         "email" to user.email,
         "password" to user.password,
@@ -50,11 +50,16 @@ fun testLogin(client: HttpClient, baseUrl: String, user: TestUser, deviceName: S
         "app_type" to appType.toString().lowercase()
     )
 
-    val loginRequest = HttpRequest.newBuilder()
+    return HttpRequest.newBuilder()
         .uri(URI.create("$baseUrl/auth/login"))
         .header("Content-Type", "application/json")
         .POST(HttpRequest.BodyPublishers.ofString(Json.encode(loginBody)))
         .build()
+}
+
+fun testLogin(client: HttpClient, baseUrl: String, user: TestUser, deviceName: String, deviceOs: String, appType: AppType) : TestSession {
+
+    val loginRequest = testLoginRequest(client, baseUrl, user, deviceName, deviceOs, appType)
 
     val loginResponse = client.send(loginRequest, HttpResponse.BodyHandlers.ofString())
 

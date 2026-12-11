@@ -57,7 +57,7 @@ data class TestSyncEventsResponse(
     }
 }
 
-fun getTestSyncEvents(client: HttpClient, baseUrl: String, accessToken: String): TestSyncEventsResponse {
+fun getTestSyncEventsRaw(client: HttpClient, baseUrl: String, accessToken: String) : HttpResponse<String> {
     val request = HttpRequest.newBuilder()
         .uri(URI.create("$baseUrl/sync/events"))
         .headers("Authorization", "Bearer $accessToken")
@@ -65,6 +65,12 @@ fun getTestSyncEvents(client: HttpClient, baseUrl: String, accessToken: String):
         .build()
 
     val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+
+    return response
+}
+
+fun getTestSyncEvents(client: HttpClient, baseUrl: String, accessToken: String): TestSyncEventsResponse {
+    val response = getTestSyncEventsRaw(client, baseUrl, accessToken)
 
     assert(response.statusCode() == 200)
 

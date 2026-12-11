@@ -3,34 +3,28 @@ package com.amqhi.services
 import com.amqhi.models.LoginType
 import com.amqhi.models.User
 import com.amqhi.utils.getStringOrNull
-import com.password4j.Password
 import io.vertx.core.Future
-import io.vertx.core.WorkerExecutor
 import io.vertx.sqlclient.Pool
 import io.vertx.sqlclient.Tuple
 import java.time.OffsetDateTime
 import java.util.UUID
 
-class UsersService(private val pool: Pool, private val workerExecutor: WorkerExecutor) {
+class UsersService(private val pool: Pool) {
 
-    fun createdUser(email: String, name: String, rawPassword: String) : Future<User> {
-        return workerExecutor.executeBlocking {
-            Password.hash(rawPassword).withArgon2().result
-        }.compose { password ->
-            pool.preparedQuery("""
+    fun createdUser(email: String, name: String, hashedPassword: String) : Future<User> {
+        return pool.preparedQuery("""
              INSERT INTO "users" (email, name, login_type, password)
         VALUES ($1, $2, $3, $4)
         RETURNING id
         """.trimIndent())
-                .execute(Tuple.of(email, name, LoginType.NORMAL.toString().lowercase(), password))
-                .map { rows ->
-                    User(
-                        id = rows.first().getUUID("id"),
-                        email = email,
-                        name = name,
-                        loginType = LoginType.NORMAL
-                    )
-                }
+            .execute(Tuple.of(email, name, LoginType.NORMAL.toString().lowercase(), hashedPassword))
+            .map { rows ->
+                User(
+                    id = rows.first().getUUID("id"),
+                    email = email,
+                    name = name,
+                    loginType = LoginType.NORMAL
+                )
         }
     }
 

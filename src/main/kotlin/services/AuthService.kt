@@ -27,6 +27,7 @@ import io.vertx.ext.auth.oauth2.OAuth2Options
 import io.vertx.ext.auth.oauth2.providers.GoogleAuth
 import io.vertx.sqlclient.Pool
 import io.vertx.sqlclient.Tuple
+import java.lang.System
 import java.net.URI
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -104,6 +105,22 @@ class AuthService(
             }
     }
 
+    fun hashPassword(rawPassword: String) : Future<String> {
+        return workerExecutor.executeBlocking {
+            Password.hash(rawPassword).withArgon2().result
+        }
+    }
+
+    fun verifyPassword(password: String, hashedExistingPassword: String) : Future<Void> {
+        return workerExecutor.executeBlocking {
+            val matches = Password.check(password, hashedExistingPassword).withArgon2()
+            if (!matches) {
+                // TODO: use domain specific exeption
+                throw NoSuchElementException()
+            }
+        }.mapEmpty()
+    }
+
     fun login(
         email: String,
         password: String,
@@ -127,12 +144,7 @@ class AuthService(
                 val row = rows.first()
                 val userId = row.getUUID("id")
 
-                workerExecutor.executeBlocking {
-                    val matches = Password.check(password, row.getString("password")).withArgon2()
-                    if (!matches) {
-                        throw NoSuchElementException()
-                    }
-                }
+                verifyPassword(password, row.getString("password"))
                     .compose {
                         generatedUserDevice(
                             userId = userId,
@@ -594,5 +606,56 @@ class AuthService(
         )
             .execute()
             .mapEmpty()
+    }
+
+    /**
+     * Verifies the current password, updates it with the hashed new password,
+     * and invalidates other sessions by deleting their tokens and associated devices.
+     */
+    fun changePassword(userId: UUID, currentPassword: String, newPassword: String, deviceId: UUID) : Future<Void> {
+        return pool.preparedQuery("""
+            SELECT password FROM "users" WHERE id = $1 AND "login_type" = $2
+        """.trimIndent())
+            .execute(Tuple.of(userId, LoginType.NORMAL.toString().lowercase()))
+            .compose { rows ->
+                if(!rows.any()) {
+                    // TODO: Use domain specific exception
+                    throw SecurityException()
+                }
+                verifyPassword(currentPassword, rows.first().getString("password"))
+                    .compose {
+                        hashPassword(newPassword)
+                            .compose { hashedPassword ->
+                                pool.preparedQuery("""
+                                        WITH updated_user AS (
+                                            UPDATE users
+                                            SET password = $1
+                                            WHERE id = $2
+                                            RETURNING id
+                                        ),
+                                        deleted_tokens AS (
+                                            DELETE FROM tokens
+                                            WHERE user_id = $2
+                                              AND device_id <> $3
+                                              AND user_id IN (SELECT id FROM updated_user)
+                                            RETURNING id, device_id
+                                        ),
+                                        deleted_devices AS (
+                                            DELETE FROM user_devices
+                                            WHERE user_id = $2
+                                              AND id IN (SELECT device_id FROM deleted_tokens)
+                                            RETURNING id
+                                        )
+                                        SELECT id FROM deleted_tokens;
+                                """.trimIndent())
+                                    .execute(Tuple.of(hashedPassword, userId, deviceId))
+                                    .map { rows ->
+                                        rows.map { row ->
+                                            revokedTokens[row.getUUID("id")] = System.currentTimeMillis() + 15 * 60 * 1000
+                                        }
+                                    }
+                            }
+                     }
+            }.mapEmpty()
     }
 }

@@ -361,7 +361,7 @@ class AuthService(
                 t.id,
                 t.user_id,
                 t.device_id,
-                t.expires_at,
+                t.expires_at
             FROM "tokens" t
             JOIN "user_devices" d 
               ON d.id = t.device_id 

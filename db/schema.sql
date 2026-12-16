@@ -93,8 +93,9 @@ CREATE INDEX "items_index_0"
 CREATE TABLE IF NOT EXISTS "notes" (
                                        "id" UUID NOT NULL UNIQUE,
                                        "content" JSONB NOT NULL,
-                                       "title" TEXT,
-                                       "subtitle" TEXT,
+                                       "title" TEXT NOT NULL DEFAULT '',
+                                       "preview" TEXT NOT NULL DEFAULT '',
+                                       "thumbnail_id" UUID REFERENCES "items"("id") ON DELETE SET NULL,
                                        "style" JSONB,
                                        PRIMARY KEY("id")
     );

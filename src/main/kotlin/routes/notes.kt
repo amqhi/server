@@ -56,11 +56,13 @@ fun Router.mountNotesRouter(authService: AuthService, notesService: NotesService
     post("/notes").handler { context ->
         context.withAuth(authService) { user ->
             val json = context.body().asJsonObject()
+            // TODO: Validate required fields and return a failure if any are missing.
             notesService.createNote(
                 userId = user.id,
                 itemAttributes = ItemAttributes.from(json),
-                title = json.getValue("title") as? String,
-                subtitle = json.getValue("subtitle") as? String,
+                title = json.getString("title"),
+                preview = json.getString("preview"),
+                thumbnailId = json.getValue("thumbnail_id") as? UUID,
                 content = json.getJsonObject("content"),
                 style = json.getValue("style") as? JsonObject,
             ).onSuccess { note ->
@@ -93,7 +95,8 @@ fun Router.mountNotesRouter(authService: AuthService, notesService: NotesService
                 userId = user.id,
                 itemAttributes = ItemAttributes.from(json),
                 title = json.getValue("title") as? String,
-                subtitle = json.getValue("subtitle") as? String,
+                preview = json.getValue("preview") as? String,
+                thumbnailId = json.getValue("thumbnail_id") as? UUID,
                 content = json.getValue("content") as? JsonObject,
                 style = json.getValue("style") as? JsonObject,
             ).onSuccess {

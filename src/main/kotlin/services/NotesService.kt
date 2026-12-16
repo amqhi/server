@@ -50,8 +50,9 @@ class NotesService(private val pool: Pool) {
     fun createNote(
         userId: UUID,
         itemAttributes: ItemAttributes,
-        title: String?,
-        subtitle: String?,
+        title: String,
+        preview: String,
+        thumbnailId: UUID?,
         content: JsonObject,
         style: JsonObject?,
     ): Future<Note> {
@@ -63,14 +64,14 @@ class NotesService(private val pool: Pool) {
                 RETURNING *
             ),
             inserted_note AS (
-                INSERT INTO "notes" ("id", "title", "subtitle", "content", "style")
-                SELECT "id", $9, $10, $11, $12
+                INSERT INTO "notes" ("id", "title", "preview", "thumbnail_id", "content", "style")
+                SELECT "id", $9, $10, $11, $12, $13
                 FROM inserted_item
                 RETURNING *
             ),
              updated_user AS (
                  UPDATE users
-                 SET used_storage = used_storage + $13
+                 SET used_storage = used_storage + $14
                  WHERE id = $1
                  RETURNING id
              )
@@ -93,7 +94,8 @@ class NotesService(private val pool: Pool) {
                     itemAttributes.encrypted,
                     itemAttributes.appScope,
                     title,
-                    subtitle,
+                    preview,
+                    thumbnailId,
                     content,
                     style,
                     content.encode().toByteArray(Charsets.UTF_8).size.toLong()
@@ -108,7 +110,8 @@ class NotesService(private val pool: Pool) {
         userId: UUID,
         itemAttributes: ItemAttributes,
         title: String?,
-        subtitle: String?,
+        preview: String?,
+        thumbnailId: UUID?,
         content: JsonObject?,
         style: JsonObject?,
     ): Future<Void> {
@@ -153,15 +156,16 @@ class NotesService(private val pool: Pool) {
                     UPDATE notes n
                     SET
                         title = COALESCE($7, n.title),
-                        subtitle = COALESCE($8, n.subtitle),
-                        content = COALESCE($9, n.content),
-                        style = COALESCE($10, n.style)
+                        preview = COALESCE($8, n.preview),
+                        thumbnail_id = $9,
+                        content = COALESCE($10, n.content),
+                        style = COALESCE($11, n.style)
                     FROM updated_item i
                     WHERE n.id = i.id
                     RETURNING n.id
                 )
                 UPDATE users
-                SET used_storage = used_storage + $11
+                SET used_storage = used_storage + $12
                 WHERE id = $6
                   AND EXISTS (SELECT 1 FROM updated_note)
                 """.trimIndent()
@@ -174,7 +178,8 @@ class NotesService(private val pool: Pool) {
                         id,
                         userId,
                         title,
-                        subtitle,
+                        preview,
+                        thumbnailId,
                         content,
                         style,
                         newSize - oldSize

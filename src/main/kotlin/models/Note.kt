@@ -1,7 +1,6 @@
 package com.amqhi.models
 
 import com.amqhi.utils.getStringOrNull
-import io.vertx.core.json.JsonArray
 import io.vertx.core.json.JsonObject
 import io.vertx.sqlclient.Row
 import java.time.OffsetDateTime
@@ -17,8 +16,9 @@ data class Note(
     override val deletedAt: OffsetDateTime?,
     override val parentId: UUID?,
     override val encrypted: Boolean,
-    val title: String?,
-    val subtitle: String?,
+    val title: String,
+    val preview: String,
+    val thumbnailId: UUID?,
     val content: JsonObject,
     val style: JsonObject?,
     override val eventAt: OffsetDateTime?,
@@ -41,7 +41,8 @@ data class Note(
             .put("comment", comment)
             .put("app_scope", appScopeToJsonArray(appScope))
             .put("title", title)
-            .put("subtitle", subtitle)
+            .put("preview", preview)
+            .put("thumbnail_id", thumbnailId?.toString())
             .put("content", contentSummary)
             .put("style", style)
     }
@@ -60,7 +61,8 @@ data class Note(
             .put("comment", comment)
             .put("app_scope", appScopeToJsonArray(appScope))
             .put("title", title)
-            .put("subtitle", subtitle)
+            .put("preview", preview)
+            .put("thumbnail_id", thumbnailId?.toString())
             .put("content", content)
             .put("style", style)
     }
@@ -78,8 +80,9 @@ data class Note(
             encrypted = row.getBoolean("encrypted") ?: false,
             comment = row.getValue("comment") as? String,
             appScope = row.getInteger("app_scope"),
-            title = row.getStringOrNull("title"),
-            subtitle = row.getStringOrNull("subtitle"),
+            title = row.getString("title"),
+            preview = row.getString("preview"),
+            thumbnailId = row.getValue("thumbnail_id") as? UUID,
             content = row.getJsonObject("content"),
             style = row.getValue("style") as? JsonObject,
         )

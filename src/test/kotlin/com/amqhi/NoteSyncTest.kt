@@ -63,7 +63,8 @@ class NoteSyncTest {
             accessToken = session.accessToken,
             attributes = itemAttributes,
             title = "My Note",
-            subtitle = null,
+            preview = "This is my note",
+            thumbnailId = null,
             content = """ 
                 {
                     "version": 1,
@@ -176,7 +177,8 @@ class NoteSyncTest {
             accessToken = session1.accessToken,
             attributes = itemAttributes,
             title = "My Note",
-            subtitle = null,
+            preview = "This is my note",
+            thumbnailId = null,
             content = """ 
                 {
                     "version": 1,
@@ -211,7 +213,7 @@ class NoteSyncTest {
             testNoteFromJsonObject(it.events[0].item).let { synchronizedNote ->
                 assert(synchronizedNote.id == createdNote.id)
                 assert(synchronizedNote.title == createdNote.title)
-                assert(synchronizedNote.subtitle == synchronizedNote.subtitle)
+                assert(synchronizedNote.preview == synchronizedNote.preview)
                 assert(synchronizedNote.style == synchronizedNote.style)
                 assert(
                     synchronizedNote.content.getJsonArray("blocks").getJsonObject(0)
@@ -231,7 +233,8 @@ class NoteSyncTest {
         val updateNoteRequestBody = testNoteRequestBody(
             attributes = itemAttributes,
             title = "Updated Note",
-            subtitle = "This is updated note",
+            preview = "This is updated note",
+            thumbnailId = null,
             content = """ 
                 {
                     "version": 1,
@@ -272,8 +275,6 @@ class NoteSyncTest {
                         // Verify that the synchronized note matches the updated note.
                         testNoteFromJsonObject(it.events[0].item).let { synchronizedNote ->
                             assert(synchronizedNote.id == createdNote.id)
-                            assert(synchronizedNote.title != null)
-                            assert(synchronizedNote.subtitle != null)
                             assert(synchronizedNote.style != null)
                             assert(synchronizedNote.content.getJsonArray("blocks").size() > 1)
                         }

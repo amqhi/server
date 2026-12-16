@@ -163,7 +163,6 @@ class AuthService(
                                     name = row.getString("name"),
                                     refreshTokenId = token.id.toString(),
                                     deviceId = userDevice.id,
-                                    deviceBitMask = userDevice.bitMask
                                 )
                             )
                         }
@@ -213,30 +212,22 @@ class AuthService(
     fun generatedUserDevice(userId: UUID, name: String?, osType: OsType?, appType: AppType): Future<UserDevice> {
         return pool.preparedQuery(
             """
-                    WITH next_bit AS (
-                    SELECT 
-                        COALESCE(MAX(bit_mask) * 2, 1) AS new_mask
-                    FROM user_devices 
-                    WHERE user_id = $1
-                    )
                     INSERT INTO user_devices (
                         user_id, 
                         name, 
                         os, 
                         app_type,
-                        bit_mask, 
                         registered_at, 
                         last_active_at
                     )
-                    SELECT 
+                    VALUES ( 
                         $1,
                         $2,
                         $3,
                         $4,
-                        nb.new_mask,
                         NOW(), 
                         NOW()
-                    FROM next_bit nb
+                    )
                     RETURNING *;
         """.trimIndent()
         )
@@ -251,7 +242,6 @@ class AuthService(
                     name = row.getValue("name") as? String,
                     os = (row.getValue("os") as? String)?.let { data -> OsType.valueOf(data.uppercase()) },
                     appType = AppType.valueOf(row.getString("app_type").uppercase()),
-                    bitMask = row.getInteger("bit_mask"),
                     registeredAt = row.getOffsetDateTime("registered_at"),
                     lastActiveAt = row.getOffsetDateTime("last_active_at"),
                 )
@@ -310,7 +300,6 @@ class AuthService(
         name: String,
         refreshTokenId: String,
         deviceId: UUID,
-        deviceBitMask: Int
     ): AccessToken {
         val claims = JsonObject()
             .put("sub", userId.toString())
@@ -318,7 +307,6 @@ class AuthService(
             .put("name", name)
             .put("jti", refreshTokenId)
             .put("device_id", deviceId.toString())
-            .put("device_bit_mask", deviceBitMask)
 
         val token = jwtAuth.generateToken(
             claims,
@@ -336,7 +324,6 @@ class AuthService(
         userId: UUID,
         refreshTokenId: String,
         deviceId: UUID,
-        deviceBitMask: Int,
         refreshToken: AuthToken
     ): Future<TokenPair> {
         return pool.preparedQuery(
@@ -358,7 +345,6 @@ class AuthService(
                         email = row.getString("email"),
                         refreshTokenId = refreshTokenId,
                         deviceId = deviceId,
-                        deviceBitMask = deviceBitMask
                     )
                 )
             }
@@ -376,7 +362,6 @@ class AuthService(
                 t.user_id,
                 t.device_id,
                 t.expires_at,
-                d.bit_mask
             FROM "tokens" t
             JOIN "user_devices" d 
               ON d.id = t.device_id 
@@ -390,7 +375,6 @@ class AuthService(
                 return@compose Future.failedFuture(Exception())
             }
             val refreshTokenId = rows.first().getUUID("id")
-            val deviceBitMask = rows.first().getInteger("bit_mask")
             val deviceId = rows.first().getUUID("device_id")
             val refreshTokenExpiresAt = rows.first().getOffsetDateTime("expires_at")
             val userId = rows.first().getUUID("user_id")
@@ -426,7 +410,6 @@ class AuthService(
                                     userId = userId,
                                     refreshTokenId = refreshToken.id.toString(),
                                     deviceId = deviceId,
-                                    deviceBitMask = deviceBitMask,
                                     refreshToken = refreshToken
                                 )
                             }
@@ -436,7 +419,6 @@ class AuthService(
                     userId = userId,
                     refreshTokenId = refreshTokenId.toString(),
                     deviceId = deviceId,
-                    deviceBitMask = deviceBitMask,
                     refreshToken = AuthToken(
                         id = refreshTokenId,
                         userId = userId,
@@ -509,7 +491,6 @@ class AuthService(
                                         name = user.name,
                                         refreshTokenId = authToken.id.toString(),
                                         deviceId = device.id,
-                                        deviceBitMask = device.bitMask
                                     ),
                                     refreshToken = authToken
                                 )
@@ -571,7 +552,6 @@ class AuthService(
                                         name = user.name,
                                         refreshTokenId = token.id.toString(),
                                         deviceId = userDevice.id,
-                                        deviceBitMask = userDevice.bitMask
                                     )
                                 )
                             }

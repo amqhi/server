@@ -14,10 +14,10 @@ fun testThemeRequestBody(attributes: ItemAttributes, data: String) : String {
     return """ 
         {
          "name": ${if (attributes.name != null) "\"${attributes.name}\"" else null},
-        "event_at": ${attributes.eventAt?.toString()},
-        "parent_id": ${attributes.parentId?.toString()},
+        "event_at": ${if (attributes.eventAt == null) null else "\"${attributes.eventAt}\""},
+        "parent_id": ${if(attributes.parentId == null) null else "\"${attributes.parentId}\""},
         "encrypted": ${attributes.encrypted},
-        "comment": ${attributes.comment},
+        "comment": ${if (attributes.comment == null) null else "\"${attributes.comment}\""},
         "app_scope": ${appScopeToJsonArray(attributes.appScope)},
         "data": $data
         }

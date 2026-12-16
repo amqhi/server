@@ -15,10 +15,10 @@ fun testNoteRequestBody(attributes: ItemAttributes, title: String?, subtitle: St
     return """ 
         {
          "name": ${if (attributes.name != null) "\"${attributes.name}\"" else null},
-        "event_at": ${attributes.eventAt?.toString()},
-        "parent_id": ${attributes.parentId?.toString()},
+        "event_at": ${if (attributes.eventAt == null) null else "\"${attributes.eventAt}\""},
+        "parent_id": ${if(attributes.parentId == null) null else "\"${attributes.parentId}\""},
         "encrypted": ${attributes.encrypted},
-        "comment": ${attributes.comment},
+        "comment": ${if (attributes.comment == null) null else "\"${attributes.comment}\""},
         "app_scope": ${appScopeToJsonArray(attributes.appScope)},
         "title": ${if(title != null) "\"${title}\"" else null},
         "subtitle": ${if (subtitle != null) "\"${subtitle}\"" else null},

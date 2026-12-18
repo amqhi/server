@@ -16,7 +16,6 @@ repositories {
 
 dependencies {
     testImplementation(kotlin("test"))
-    testImplementation("io.mockk:mockk:1.14.11")
 
     implementation("io.vertx:vertx-core:5.2.3")
     implementation("io.vertx:vertx-web:5.2.3")
@@ -25,8 +24,6 @@ dependencies {
     implementation("io.vertx:vertx-redis-client:5.2.3")
     implementation("io.vertx:vertx-auth-oauth2:5.2.3")
     implementation("io.vertx:vertx-auth-jwt:5.2.3")
-    implementation("io.netty:netty-resolver-dns-native-macos:4.2.20.Final:osx-aarch_64")
-    implementation("net.mamoe.yamlkt:yamlkt:0.13.0")
     implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("ch.qos.logback:logback-classic:1.6.6")
     implementation("software.amazon.awssdk:s3:2.57.1")

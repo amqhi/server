@@ -13,7 +13,8 @@ RUN apt-get update && \
         ca-certificates \
         python3 \
         python3-pip \
-        git && \
+        git \
+        openssh-client && \
     rm -rf /var/lib/apt/lists/*
 
 # Set the working directory

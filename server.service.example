@@ -1,0 +1,16 @@
+[Unit]
+Description=My Ecosystem (Requires JRE 25 or later)
+After=network.target
+
+[Service]
+Type=simple
+User=YOU
+WorkingDirectory=/path/to/server
+EnvironmentFile=/path/to/server/.env
+ExecStart=java -jar /path/to/server/server.jar
+# Or use an absolute path to JRE 25 or later:
+# ExecStart=/path/to/jre/bin/java -jar /path/to/server/server.jar
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
